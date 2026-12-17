@@ -241,13 +241,17 @@ class InputState {
         try {
           if (kind === "key") {
             if (typeof driver?.keyUp !== "function")
-              throw Error("Key release is not supported by this desktop driver.");
+              throw Error(
+                "Key release is not supported by this desktop driver.",
+              );
             await driver.keyUp(value);
             this._untrack("key", value);
             releasedKeys.push(value);
           } else {
             if (typeof driver?.mouseUp !== "function")
-              throw Error("Mouse release is not supported by this desktop driver.");
+              throw Error(
+                "Mouse release is not supported by this desktop driver.",
+              );
             await driver.mouseUp(point, value);
             this._untrack("button", value);
             releasedButtons.push(value);

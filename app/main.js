@@ -147,7 +147,10 @@ function releaseHeldInputs() {
       };
     }
     if (result.errors.length)
-      console.error("Some held desktop inputs could not be released:", result.errors);
+      console.error(
+        "Some held desktop inputs could not be released:",
+        result.errors,
+      );
     return result;
   })().finally(() => {
     releaseTask = null;
@@ -1080,13 +1083,17 @@ function stop(message = "") {
     .then((result) => {
       if (result.errors.length)
         problem(
-          tr("Some held keys or mouse buttons could not be released. Check your input devices before continuing."),
+          tr(
+            "Some held keys or mouse buttons could not be released. Check your input devices before continuing.",
+          ),
         );
     })
     .catch((error) => {
       console.error("Could not complete desktop input cleanup:", error);
       problem(
-        tr("Could not safely release all held desktop inputs. Check your input devices."),
+        tr(
+          "Could not safely release all held desktop inputs. Check your input devices.",
+        ),
       );
     });
   // Release the OCR pool with the session; a new one is built on demand.
@@ -1110,7 +1117,9 @@ async function finish(message, kind = "done") {
     message =
       message +
       " " +
-      tr("Some held keys or mouse buttons could not be released. Check your input devices.");
+      tr(
+        "Some held keys or mouse buttons could not be released. Check your input devices.",
+      );
     kind = "paused";
   }
   guard.reset(numbers.active);
@@ -2282,7 +2291,10 @@ function cleanup() {
   setup?.close();
   cleanupTask = closing.then((result) => {
     if (result.errors.length)
-      console.error("Desktop inputs remained held during application cleanup:", result.errors);
+      console.error(
+        "Desktop inputs remained held during application cleanup:",
+        result.errors,
+      );
     return result;
   });
   return cleanupTask;
