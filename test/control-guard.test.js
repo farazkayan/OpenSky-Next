@@ -139,7 +139,10 @@ test("local detection starts with no wait for the helper, labels are optional", 
   assert.equal(await stale, "");
 });
 test("exact local pointing rechecks identity and never presses a button", async () => {
-  assert.equal(validate([{ action: "point", text: "Search" }])[0].text, "Search");
+  assert.equal(
+    validate([{ action: "point", text: "Search" }])[0].text,
+    "Search",
+  );
   const { guard, events } = setup();
   assert.equal(await guard.point("Point to the search button."), true);
   assert.deepEqual(events, [
