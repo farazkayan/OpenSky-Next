@@ -153,6 +153,14 @@ test("1. full-screen screenshot capture schema, normalization, guard, and runner
       "key_up",
     ),
   );
+  assert.ok(
+    tool.parameters.properties.steps.items.properties.action.enum.includes(
+      "point",
+    ),
+  );
+  assert.ok(tool.description.includes("native accessibility bounds"));
+  assert.equal(normalizeStep({ action: "point", text: "Save" }).text, "Save");
+  assert.throws(() => validate([{ action: "point" }]), /Invalid text/);
 
   const { runner, calls } = fakeEnv({ frame: JPEG_B });
   const raw = await runner.act([{ action: "screenshot" }]);
