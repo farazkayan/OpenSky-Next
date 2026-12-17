@@ -289,7 +289,7 @@ Drawn over other apps, so they need to stand out on any background: `accent` wit
 | Underline | 4 px | Just under the words |
 | Number | 27 square or wider | Beside the target when there’s room, otherwise on its edge |
 
-They appear in 500 ms, take no clicks and are left out of Opensky’s own screenshots. Labels stay on one line up to 280 wide, then wrap.
+They appear in 500 ms, take no clicks and are left out of Opensky’s own screenshots. For a uniquely named accessible control, use the semantic `point` action so the pointer is placed from native accessibility bounds rather than an estimated screenshot coordinate. Labels stay on one line up to 280 wide, then wrap.
 
 **In the app.** `app/overlay.html`, `app/overlay.js`, `app/label.css`, `app/controls/numbers.js`.
 
@@ -297,7 +297,7 @@ They appear in 500 ms, take no clicks and are left out of Opensky’s own screen
 
 `#cur` · see `practice-1`
 
-The logo’s peak as a pointer, 34 across. It shows where Opensky is about to click, gets there before the click, and dips as it presses. It’s separate from the person’s own pointer, and disappears as soon as they move the mouse.
+The logo’s peak as a pointer, 34 across. It follows Opensky’s actual pointer while it works, gets there before a click, and dips as it presses. It’s separate from the person’s own pointer, and disappears when the task ends or the person takes over.
 
 ## Highlight ring
 
