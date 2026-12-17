@@ -103,7 +103,10 @@ function refresh() {
   // Typing works without a microphone. The button then sends what's written.
   const voiceOff = prefs?.wayland || prefs?.voice === false;
   $("go").hidden =
-    running || recording || mode === "done" || (paused ? !typed : voiceOff && !typed);
+    running ||
+    recording ||
+    mode === "done" ||
+    (paused ? !typed : voiceOff && !typed);
   $("go").classList.toggle("mic", !typed);
   $("go").classList.toggle("stop", typed);
   $("go").replaceChildren(draw(typed ? "send" : "mic"));
