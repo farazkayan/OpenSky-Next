@@ -278,18 +278,42 @@ const tool = {
           required: ["action", "effect"],
           properties: {
             action: { type: "string", enum: actions },
-            x: { ...number, description: "Left coordinate from 0 to 1000 on the full display." },
-            y: { ...number, description: "Top coordinate from 0 to 1000 on the full display." },
-            w: { ...number, description: "Positive width in the same 0–1000 display grid, measured from x." },
-            h: { ...number, description: "Positive height in the same 0–1000 display grid, measured from y." },
+            x: {
+              ...number,
+              description: "Left coordinate from 0 to 1000 on the full display.",
+            },
+            y: {
+              ...number,
+              description: "Top coordinate from 0 to 1000 on the full display.",
+            },
+            w: {
+              ...number,
+              description:
+                "Positive width in the same 0–1000 display grid, measured from x.",
+            },
+            h: {
+              ...number,
+              description:
+                "Positive height in the same 0–1000 display grid, measured from y.",
+            },
             width: number,
             height: number,
             x2: number,
             y2: number,
             region: {
               type: "object",
-              description: "Optional rectangle geometry. Supports x, y, w, h or x, y, width, height; x2 and y2 may specify the opposite corner.",
-              properties: { x: number, y: number, w: number, h: number, width: number, height: number, x2: number, y2: number },
+              description:
+                "Optional rectangle geometry. Supports x, y, w, h or x, y, width, height; x2 and y2 may specify the opposite corner.",
+              properties: {
+                x: number,
+                y: number,
+                w: number,
+                h: number,
+                width: number,
+                height: number,
+                x2: number,
+                y2: number,
+              },
             },
             to_x: number,
             to_y: number,
@@ -403,7 +427,11 @@ function normalizeStep(step) {
     step.effect = step.effect.trim().toLowerCase();
   if (typeof step.button === "string")
     step.button = step.button.trim().toLowerCase();
-  if (["box", "circle", "line", "copy_region", "screenshot"].includes(step.action)) {
+  if (
+    ["box", "circle", "line", "copy_region", "screenshot"].includes(
+      step.action,
+    )
+  ) {
     const region =
       step.region && typeof step.region === "object" ? step.region : {};
     for (const field of ["x", "y", "w", "h"]) {
@@ -455,7 +483,11 @@ function normalizeStep(step) {
   ]) {
     if (step[field] != null) step[field] = normalizeNumber(step[field]);
   }
-  if (["box", "circle", "line", "copy_region", "screenshot"].includes(step.action)) {
+  if (
+    ["box", "circle", "line", "copy_region", "screenshot"].includes(
+      step.action,
+    )
+  ) {
     // Normalize reversed corners, then clip the region to the shared display.
     // This keeps a slightly overhanging outline usable instead of rejecting it.
     for (const [position, size] of [["x", "w"], ["y", "h"]]) {
@@ -555,7 +587,15 @@ function validate(steps) {
       }
     }
     if (
-      ["move", "mouse_move", "label", "line", "box", "copy_region"].includes(
+      [
+        "move",
+        "mouse_move",
+        "label",
+        "line",
+        "box",
+        "circle",
+        "copy_region",
+      ].includes(
         a,
       ) ||
       x != null ||
