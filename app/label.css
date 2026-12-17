@@ -86,6 +86,43 @@
   stroke-linecap: round;
   stroke-width: 3.5;
 }
+.agent-cursor {
+  filter: drop-shadow(0 4px 8px var(--color-shadow));
+  height: 34px;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  width: 34px;
+  z-index: 10000;
+  transition: opacity var(--motion-quick);
+}
+.agent-cursor svg {
+  display: block;
+  height: 34px;
+  overflow: visible;
+  transform: rotate(-38deg);
+  transform-origin: 50% 20%;
+  width: 34px;
+}
+.agent-cursor path {
+  fill: var(--color-primary);
+  stroke: var(--color-text);
+  stroke-linejoin: round;
+  stroke-width: 7;
+}
+.agent-cursor.pressed svg {
+  animation: agent-tap 300ms;
+}
+@keyframes agent-tap {
+  50% {
+    transform: rotate(-38deg) scale(0.78);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-cursor.pressed svg {
+    animation: none;
+  }
+}
 .number {
   border-radius: var(--radius-small);
   display: grid;
