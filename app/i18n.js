@@ -746,6 +746,12 @@ const korean = {
 };
 
 const simplifiedChinese = {
+  "Some held keys or mouse buttons could not be released. Check your input devices before continuing.":
+    "有些按键或鼠标按钮未能释放。继续之前，请检查你的输入设备。",
+  "Could not safely release all held desktop inputs. Check your input devices.":
+    "无法安全释放所有仍按下的桌面输入。请检查你的输入设备。",
+  "Some held keys or mouse buttons could not be released. Check your input devices.":
+    "有些按键或鼠标按钮未能释放。请检查你的输入设备。",
   "Opensky did the first part, but can’t tell if it’s finished. Check the screen, then ask for the next step.":
     "Opensky 已完成第一部分，但无法确定是否已全部完成。请查看屏幕，然后提出下一步。",
   "Your voice and screen go to {service} until you stop. This can cost money.":
