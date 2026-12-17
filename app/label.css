@@ -98,7 +98,7 @@
 }
 .agent-cursor svg {
   display: block;
-  height: 34px;
+  height: auto;
   overflow: visible;
   transform: rotate(-38deg);
   transform-origin: 50% 20%;
