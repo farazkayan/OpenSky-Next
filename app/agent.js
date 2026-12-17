@@ -133,6 +133,46 @@ function classifyRecoverable(
         "No actions from that batch ran. Error: Wait 0.1–5 seconds. Wait duration must be a number between 0.1 and 5 seconds (or omit seconds for a short pause).",
     };
   }
+  if (message === "Unsupported key") {
+    return {
+      kind: "validation",
+      key: "validation:key",
+      message:
+        "No actions from that batch ran. Error: Unsupported key. key_down and key_up take a single key name such as shift, ctrl, alt, meta, primary, a-z, 0-9, enter, tab, space, escape, or arrow keys.",
+    };
+  }
+  if (message === "Invalid mouse button") {
+    return {
+      kind: "validation",
+      key: "validation:button",
+      message:
+        "No actions from that batch ran. Error: Invalid mouse button. Use left, right, or middle.",
+    };
+  }
+  if (message === "Invalid drag destination") {
+    return {
+      kind: "validation",
+      key: "validation:drag-to",
+      message:
+        "No actions from that batch ran. Error: Invalid drag destination. Provide to: {x, y} or to_x and to_y with numbers between 0 and 1000.",
+    };
+  }
+  if (message === "Invalid drag duration") {
+    return {
+      kind: "validation",
+      key: "validation:drag-duration",
+      message:
+        "No actions from that batch ran. Error: Invalid drag duration. duration_ms must be between 50 and 10000.",
+    };
+  }
+  if (message === "Invalid drag points") {
+    return {
+      kind: "validation",
+      key: "validation:drag-points",
+      message:
+        "No actions from that batch ran. Error: Invalid drag points. points must be an array of {x, y} coordinates between 0 and 1000.",
+    };
+  }
   if (/^Paused · The target changed/i.test(message)) {
     return {
       kind: "runtime",
@@ -157,13 +197,30 @@ function classifyRecoverable(
 // Canonical step fingerprint for loop-awareness across consecutive rounds.
 function stepFingerprint(step) {
   const { action } = step;
-  if (action.includes("click")) {
+  if (
+    action.includes("click") ||
+    action === "mouse_down" ||
+    action === "mouse_up"
+  ) {
     const bx = Number.isFinite(step.x) ? Math.round(step.x / 20) : "cur";
     const by = Number.isFinite(step.y) ? Math.round(step.y / 20) : "cur";
-    return `${action}:${bx},${by}`;
+    return `${action}:${step.button || "left"}:${bx},${by}`;
+  }
+  if (action === "drag") {
+    const sx = Math.round(step.x / 20),
+      sy = Math.round(step.y / 20),
+      tx = Math.round(step.to_x / 20),
+      ty = Math.round(step.to_y / 20);
+    return `drag:${step.button || "left"}:${sx},${sy}->${tx},${ty}`;
   }
   if (action === "scroll") return `scroll:${Math.sign(step.dy || 0)}`;
-  if (action === "type" || action === "press" || action === "open")
+  if (
+    action === "type" ||
+    action === "press" ||
+    action === "open" ||
+    action === "key_down" ||
+    action === "key_up"
+  )
     return `${action}:${step.text}`;
   return action;
 }
@@ -172,8 +229,13 @@ const mutatingActions = new Set([
   "click",
   "double_click",
   "right_click",
+  "drag",
+  "mouse_down",
+  "mouse_up",
   "type",
   "press",
+  "key_down",
+  "key_up",
   "scroll",
   "open",
 ]);
@@ -289,10 +351,36 @@ function extractJsonObject(text) {
   }
 }
 
+// Wrap tool output with on-demand screenshots only when images were captured.
+// Plain text results stay plain strings for full backward compatibility.
+function createToolResult(text = "", screenshots = []) {
+  const list = Array.isArray(screenshots)
+    ? screenshots.filter((s) => s && typeof s.url === "string" && s.url)
+    : [];
+  if (!list.length) return text || "";
+  return { text: text || "", screenshots: list };
+}
+
+function unpackToolResult(result) {
+  if (result && typeof result === "object" && !Array.isArray(result)) {
+    return {
+      text: typeof result.text === "string" ? result.text : "",
+      screenshots: Array.isArray(result.screenshots)
+        ? result.screenshots.filter(
+            (s) => s && typeof s.url === "string" && s.url,
+          )
+        : [],
+    };
+  }
+  return { text: typeof result === "string" ? result : "", screenshots: [] };
+}
+
 module.exports = {
   AgentSession,
   isSafetyStop,
   classifyRecoverable,
   parseToolArguments,
   extractJsonObject,
+  createToolResult,
+  unpackToolResult,
 };

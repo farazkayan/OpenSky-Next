@@ -193,7 +193,8 @@ function cost(step, { item, app, platform = process.platform } = {}) {
     // Nothing on this computer or in the request says what this click does.
     else if (!item && step.effect !== "none") found.push("unknown");
   }
-  if (action === "press") found.push(key(step, app, platform));
+  if (action === "press" || action === "key_down")
+    found.push(key(step, app, platform));
   if (action === "type" && /[\r\n]/.test(step.text))
     found.push(submits(step, app));
   return (
@@ -207,7 +208,10 @@ function cost(step, { item, app, platform = process.platform } = {}) {
 function needsHand(step, kind, item) {
   return (
     ["pay", "delete", "run", "unknown"].includes(kind) ||
-    (step.action.includes("click") && !item)
+    ((step.action.includes("click") ||
+      step.action === "drag" ||
+      step.action === "mouse_down") &&
+      !item)
   );
 }
 module.exports = { cost, effects, named, needsHand };

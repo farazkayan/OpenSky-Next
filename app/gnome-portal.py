@@ -27,7 +27,7 @@ KEYBOARD, POINTER = 1, 2
 MONITOR = 1
 CURSOR_METADATA = 4
 KEEP_UNTIL_REVOKED = 2
-BUTTONS = {"left": 0x110, "right": 0x111}
+BUTTONS = {"left": 0x110, "right": 0x111, "middle": 0x112}
 CONTROL = {"\n": 0xFF0D, "\t": 0xFF09}
 SHIFT, INSERT = 0xFFE1, 0xFF63
 V = GLib.Variant
@@ -187,6 +187,8 @@ class Desktop:
         self.count = 0
         self.waiting = None
         self.stopping = False
+        self.held_buttons = []
+        self.held_keys = []
 
     def call(self, interface, method, args, fds=False):
         if fds:
@@ -257,6 +259,19 @@ class Desktop:
             self.finish()
 
     def finish(self):
+        if self.session:
+            for code, position in reversed(self.held_keys):
+                try:
+                    self.key(code, 0, position)
+                except Exception:
+                    pass
+            for button in reversed(self.held_buttons):
+                try:
+                    self.notify("NotifyPointerButton", "(oa{sv}iu)", button, 0)
+                except Exception:
+                    pass
+        self.held_keys.clear()
+        self.held_buttons.clear()
         for path, kind in ((self.waiting, "Request"), (self.session, "Session")):
             if path:
                 try:
@@ -519,6 +534,21 @@ class Desktop:
         # Keep the GLib loop free for Stop and incoming cursor metadata.
         GLib.timeout_add(8, check)
 
+    def mouse_down(self, message):
+        if "x" in message and "y" in message:
+            if not self.confirmed((message["x"], message["y"])):
+                raise RuntimeError("Paused. The pointer moved off target.")
+        button = BUTTONS[message["button"]]
+        self.notify("NotifyPointerButton", "(oa{sv}iu)", button, 1)
+        if button not in self.held_buttons:
+            self.held_buttons.append(button)
+
+    def mouse_up(self, message):
+        button = BUTTONS[message["button"]]
+        if button in self.held_buttons:
+            self.held_buttons.remove(button)
+        self.notify("NotifyPointerButton", "(oa{sv}iu)", button, 0)
+
     def click(self, message):
         if not self.confirmed((message["x"], message["y"])):
             raise RuntimeError("Paused. The pointer moved off target.")
@@ -540,13 +570,25 @@ class Desktop:
             state,
         )
 
+    def resolve_key(self, raw):
+        return self.keyboard.shortcut(raw) if isinstance(raw, str) else (raw, False)
+
+    def key_down(self, message):
+        code, position = self.resolve_key(message["key"])
+        self.key(code, 1, position)
+        entry = (code, position)
+        if entry not in self.held_keys:
+            self.held_keys.append(entry)
+
+    def key_up(self, message):
+        code, position = self.resolve_key(message["key"])
+        entry = (code, position)
+        if entry in self.held_keys:
+            self.held_keys.remove(entry)
+        self.key(code, 0, position)
+
     def press(self, message):
-        self.chord(
-            [
-                self.keyboard.shortcut(key) if isinstance(key, str) else (key, False)
-                for key in message["keys"]
-            ]
-        )
+        self.chord([self.resolve_key(key) for key in message["keys"]])
 
     def chord(self, keys):
         held = []
@@ -579,8 +621,12 @@ COMMANDS = (
     "pointer",
     "settle",
     "move",
+    "mouse_down",
+    "mouse_up",
     "click",
     "scroll",
+    "key_down",
+    "key_up",
     "press",
     "typable",
     "type",

@@ -2,6 +2,7 @@ const { parseArgs } = require("node:util");
 const { createInterface } = require("node:readline");
 const { defaults, takeProviderEnvironment } = require("../providers");
 const { LocalCommands } = require("../commands");
+const { unpackToolResult } = require("../agent");
 const { isWorkflow } = require("../workflows");
 const { numberCommand } = require("../controls/numbers");
 const { languageCode, languageInstructions } = require("../languages");
@@ -196,6 +197,8 @@ function createSession({
   // The batch of a cancelled request still unwinds. The next one waits for it.
   let acting;
 
+  const releaseHeld = () =>
+    Promise.resolve(runner.releaseAll?.()).catch(() => {});
   function disarm() {
     clearInterval(monitor);
     monitor = null;
@@ -205,6 +208,7 @@ function createSession({
     current = null;
     disarm();
     request.controller.abort();
+    releaseHeld();
     emit(
       result.ok
         ? { type: "done", text: result.text }
@@ -214,6 +218,7 @@ function createSession({
   }
   function halt(message, cancelled = false) {
     const request = current;
+    releaseHeld();
     if (!request) return;
     client?.interrupt();
     settle(request, { ok: false, message, cancelled });
@@ -230,7 +235,9 @@ function createSession({
       reading = true;
       try {
         const point = await screen.cursor();
-        if (id === monitor && (moved(point) || driver.typing()))
+        const ignored = runner.inputState?.ignoredWindowsVirtualKeys();
+        const typing = ignored ? driver.typing(ignored) : driver.typing();
+        if (id === monitor && (moved(point) || typing))
           halt("Paused · You took control");
       } catch (e) {
         if (id === monitor) halt(e.message);
@@ -249,6 +256,7 @@ function createSession({
     arm,
     cancel() {
       disarm();
+      releaseHeld();
       current?.controller.abort();
     },
     status(text) {
@@ -348,7 +356,8 @@ function createSession({
       const result = await callbacks.act([step], true);
       if (request !== current) return;
       shortcuts.completed(step);
-      return settle(request, { ok: true, text: result || "Done" });
+      const { text: summary } = unpackToolResult(result);
+      return settle(request, { ok: true, text: summary || "Done" });
     }
     if (provider.missing) throw provider.missing;
     client ??= new provider.Client(provider.key, callbacks);
@@ -380,7 +389,7 @@ function createSession({
       halt("Cancelled", true);
       client?.close();
       client = null;
-      return Promise.allSettled(pending);
+      return Promise.allSettled([releaseHeld(), ...pending]);
     },
   };
 }

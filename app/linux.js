@@ -70,6 +70,25 @@ const modifiers = {
   shift: "shift",
   meta: "super",
 };
+const x11HoldModifiers = {
+  ctrl: "Control_L",
+  primary: "Control_L",
+  alt: "Alt_L",
+  shift: "Shift_L",
+  meta: "Super_L",
+};
+function x11Button(button) {
+  if (button === "right") return "3";
+  if (button === "middle") return "2";
+  return "1";
+}
+function singleX11Key(value) {
+  const name = normalizeShortcut(value);
+  if (Object.hasOwn(x11HoldModifiers, name)) return x11HoldModifiers[name];
+  if (Object.hasOwn(symbols, name)) return symbols[name];
+  if (/^[a-z0-9]$/.test(name)) return name;
+  throw Error("Unsupported key");
+}
 function chord(value) {
   const parts = normalizeShortcut(value)
     .split("+")
@@ -124,6 +143,16 @@ function linux(env = process.env, exec = run) {
         const names = normalizeShortcut(value).split("+");
         chord(names.join("+"));
         await driver.press(names);
+      },
+      async keyDown(value) {
+        const name = normalizeShortcut(value);
+        singleX11Key(name);
+        await driver.keyDown(name);
+      },
+      async keyUp(value) {
+        const name = normalizeShortcut(value);
+        singleX11Key(name);
+        await driver.keyUp(name);
       },
     };
   }
@@ -196,6 +225,18 @@ function linux(env = process.env, exec = run) {
         return dispatch("hl.dsp.cursor.move({ x = " + x + ", y = " + y + " })");
       await exec("xdotool", ["mousemove", String(x), String(y)]);
     },
+    async mouseDown(_, button = "left") {
+      supported();
+      if (hypr)
+        throw Error("Mouse hold and drag are not supported on Hyprland yet.");
+      await exec("xdotool", ["mousedown", x11Button(button)]);
+    },
+    async mouseUp(_, button = "left") {
+      supported();
+      if (hypr)
+        throw Error("Mouse hold and drag are not supported on Hyprland yet.");
+      await exec("xdotool", ["mouseup", x11Button(button)]);
+    },
     async click(_, button, count) {
       supported();
       if (hypr) {
@@ -206,7 +247,7 @@ function linux(env = process.env, exec = run) {
           "click",
           "--repeat",
           String(count),
-          button === "right" ? "3" : "1",
+          x11Button(button),
         ]);
     },
     async scroll(dy) {
@@ -223,6 +264,22 @@ function linux(env = process.env, exec = run) {
           "12",
           dy > 0 ? "5" : "4",
         ]);
+    },
+    async keyDown(value, signal) {
+      supported();
+      signal?.throwIfAborted();
+      if (hypr) throw Error("Key hold is not supported on Hyprland yet.");
+      await exec(
+        "xdotool",
+        ["keydown", singleX11Key(value)],
+        undefined,
+        signal,
+      );
+    },
+    async keyUp(value) {
+      supported();
+      if (hypr) throw Error("Key hold is not supported on Hyprland yet.");
+      await exec("xdotool", ["keyup", singleX11Key(value)]);
     },
     async press(value, signal) {
       supported();

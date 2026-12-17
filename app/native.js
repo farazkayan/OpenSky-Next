@@ -43,6 +43,32 @@ const keys = {
   (code, i) => (keys[i] = [code, 48 + i]),
 );
 
+const macModifiers = {
+  primary: 1 << 20,
+  meta: 1 << 20,
+  shift: 1 << 17,
+  ctrl: 1 << 18,
+  alt: 1 << 19,
+};
+
+function quartzButton(button) {
+  if (button === "right") return { down: 3, up: 4, drag: 7, code: 1 };
+  if (button === "middle") return { down: 25, up: 26, drag: 27, code: 2 };
+  return { down: 1, up: 2, drag: 6, code: 0 };
+}
+
+function windowsButton(button) {
+  if (button === "right") return { down: 8, up: 16 };
+  if (button === "middle") return { down: 32, up: 64 };
+  return { down: 2, up: 4 };
+}
+
+function singleKeyName(value) {
+  const name = normalizeShortcut(value);
+  if (!Object.hasOwn(keys, name)) throw Error("Unsupported key");
+  return name;
+}
+
 function quartz() {
   const lib = ffi.load(
     "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices",
@@ -72,33 +98,68 @@ function quartz() {
   const idle = lib.func(
     "double CGEventSourceSecondsSinceLastEventType(int, uint32_t)",
   );
+  let heldMask = 0;
   const emit = (e) => {
     post(0, e);
     release(e);
   };
   return {
     typing: () => idle(1, 10) < 0.032,
-    move: (p) => emit(mouse(null, 5, p, 0)),
+    move(p, heldButton) {
+      const spec = heldButton ? quartzButton(heldButton) : null;
+      const e = mouse(null, spec ? spec.drag : 5, p, spec ? spec.code : 0);
+      if (heldMask) flags(e, heldMask);
+      emit(e);
+    },
+    mouseDown(p, button = "left") {
+      const spec = quartzButton(button);
+      const e = mouse(null, spec.down, p, spec.code);
+      field(e, 1, 1);
+      if (heldMask) flags(e, heldMask);
+      emit(e);
+    },
+    mouseUp(p, button = "left") {
+      const spec = quartzButton(button);
+      const e = mouse(null, spec.up, p, spec.code);
+      field(e, 1, 1);
+      if (heldMask) flags(e, heldMask);
+      emit(e);
+    },
     click(p, button, count) {
-      const right = button === "right";
+      const spec = quartzButton(button);
       for (let i = 1; i <= count; i++)
-        for (const type of right ? [3, 4] : [1, 2]) {
-          const e = mouse(null, type, p, +right);
+        for (const type of [spec.down, spec.up]) {
+          const e = mouse(null, type, p, spec.code);
           field(e, 1, i);
+          if (heldMask) flags(e, heldMask);
           emit(e);
         }
     },
     scroll: (dy) => emit(wheel(null, 0, 1, "int", -dy)),
     key(code, down, mask) {
       const e = keyboard(null, code, down);
-      flags(e, mask);
+      flags(e, mask | heldMask);
+      emit(e);
+    },
+    keyDown(value) {
+      const name = singleKeyName(value);
+      heldMask |= macModifiers[name] || 0;
+      const e = keyboard(null, keys[name][0], true);
+      flags(e, heldMask);
+      emit(e);
+    },
+    keyUp(value) {
+      const name = singleKeyName(value);
+      heldMask &= ~(macModifiers[name] || 0);
+      const e = keyboard(null, keys[name][0], false);
+      flags(e, heldMask);
       emit(e);
     },
     type(value) {
       for (const chunk of value.match(/.{1,12}/gsu) || []) {
         for (const down of [true, false]) {
           const e = keyboard(null, 0, down);
-          flags(e, 0);
+          flags(e, heldMask);
           unicode(e, chunk.length, Buffer.from(chunk, "utf16le"));
           emit(e);
         }
@@ -132,22 +193,34 @@ function windows() {
   return {
     active,
     focus,
-    typing: () => windowsTyping(held),
+    typing: (ignoredKeys) => windowsTyping(held, ignoredKeys),
     enterHeld: () => held(13) < 0,
     waitForApprovalRelease: (options) => waitForApprovalRelease(held, options),
     waitForEnterRelease: (options) => waitForEnterRelease(held, options),
     move: (p) => {
       if (!move(p.x, p.y)) throw Error("Windows could not move the pointer.");
     },
+    mouseDown(_, button = "left") {
+      mouse(windowsButton(button).down, 0, 0, 0, 0);
+    },
+    mouseUp(_, button = "left") {
+      mouse(windowsButton(button).up, 0, 0, 0, 0);
+    },
     click(p, button, count) {
-      const flag = button === "right" ? 8 : 2;
+      const spec = windowsButton(button);
       for (let i = 0; i < count; i++) {
-        mouse(flag, 0, 0, 0, 0);
-        mouse(flag * 2, 0, 0, 0, 0);
+        mouse(spec.down, 0, 0, 0, 0);
+        mouse(spec.up, 0, 0, 0, 0);
       }
     },
     scroll: (dy) => mouse(2048, 0, 0, -dy >>> 0, 0),
     key: (code, down) => key(code, down),
+    keyDown(value) {
+      key(keys[singleKeyName(value)][1], true);
+    },
+    keyUp(value) {
+      key(keys[singleKeyName(value)][1], false);
+    },
     type(value) {
       for (let i = 0; i < value.length; i++)
         for (const down of [true, false]) key(value.charCodeAt(i), down, true);
@@ -157,19 +230,12 @@ function windows() {
 const driver = mac ? quartz() : windows();
 driver.press = (value) => {
   const chord = normalizeShortcut(value).split("+");
-  const modifiers = {
-    primary: 1 << 20,
-    meta: 1 << 20,
-    shift: 1 << 17,
-    ctrl: 1 << 18,
-    alt: 1 << 19,
-  };
   if (
     chord.length > 5 ||
     chord.some(
       (k, i) =>
         !Object.hasOwn(keys, k) ||
-        (i < chord.length - 1 && !Object.hasOwn(modifiers, k)),
+        (i < chord.length - 1 && !Object.hasOwn(macModifiers, k)),
     )
   )
     throw Error("Unsupported shortcut");
@@ -177,13 +243,13 @@ driver.press = (value) => {
   const held = [];
   try {
     for (const k of chord) {
-      mask |= modifiers[k] || 0;
+      mask |= macModifiers[k] || 0;
       driver.key(keys[k][mac ? 0 : 1], true, mask);
       held.unshift(k);
     }
   } finally {
     for (const k of held) {
-      mask &= ~(modifiers[k] || 0);
+      mask &= ~(macModifiers[k] || 0);
       driver.key(keys[k][mac ? 0 : 1], false, mask);
     }
   }

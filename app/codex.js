@@ -5,7 +5,7 @@ const { homedir, tmpdir } = require("node:os");
 const { join, dirname, delimiter } = require("node:path");
 const { existsSync, realpathSync } = require("node:fs");
 const { tool, validate, LocalCommands } = require("./commands");
-const { AgentSession } = require("./agent");
+const { AgentSession, unpackToolResult } = require("./agent");
 const { ready, transcribe } = require("./local-services");
 const { instructions } = require("./realtime");
 const { Speech, noTranscript } = require("./speech");
@@ -304,7 +304,9 @@ class Subscription {
         return;
       }
       if (navigation(step)) {
-        const result = await this.act(validate([step]), true);
+        const result = unpackToolResult(
+          await this.act(validate([step]), true),
+        ).text;
         if (this.closed || g !== this.generation) return;
         this.shortcuts.completed(step);
         return this.done(result || "Done · " + text);
@@ -418,8 +420,62 @@ class Subscription {
         return;
       }
       if (this.current !== active) return;
-      const check = active.agent.record(checked, result);
+      const { text: resultText, screenshots } = unpackToolResult(result);
+      const check = active.agent.record(checked, resultText);
       this.arm();
+      if (screenshots.length) {
+        const contentItems = [];
+        if (this.vision === false) {
+          contentItems.push({
+            type: "inputText",
+            text: [
+              resultText || "Executed",
+              "Screenshot captured, but the active model cannot accept image input. Visual inspection is unavailable.",
+              check.note,
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          });
+        } else {
+          const endedWithShot = checked.at(-1)?.action === "screenshot";
+          let postFrame = null;
+          let hint = "";
+          if (!endedWithShot) {
+            postFrame = await this.frame();
+            if (this.current !== active) return;
+            hint = (this.observe && (await this.observe(postFrame))) || "";
+            if (this.current !== active) return;
+          }
+          contentItems.push({
+            type: "inputText",
+            text: [
+              resultText || "Executed",
+              check.note,
+              ...screenshots.map((s) => s.label).filter(Boolean),
+              hint,
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          });
+          for (const shot of screenshots)
+            contentItems.push({ type: "inputImage", imageUrl: shot.url });
+          if (postFrame)
+            contentItems.push({ type: "inputImage", imageUrl: postFrame });
+          const fullShot =
+            postFrame || screenshots.findLast((s) => !s.region)?.url;
+          if (fullShot) {
+            const hash = frameHash(fullShot);
+            active.frameChanged = Boolean(
+              hash && active.lastFrame && hash !== active.lastFrame,
+            );
+            active.lastFrame = hash;
+          }
+        }
+        active.pending = false;
+        this.server.send({ id, result: { success: true, contentItems } });
+        this.status("Checking…");
+        return;
+      }
       const imageUrl = await this.frame();
       if (this.current !== active) return;
       const hint = this.observe && (await this.observe(imageUrl));
@@ -437,7 +493,7 @@ class Subscription {
         {
           type: "inputText",
           text: [
-            result || "Executed",
+            resultText || "Executed",
             check.note,
             repeatForWait &&
               "The screen stayed the same while waiting. Use the attached image.",

@@ -113,6 +113,19 @@ const {
   alignWindowsPointer,
   typeWindowsText,
 } = require("./input-guard");
+const {
+  InputState,
+  buildDragPath,
+  normalizedToLogical,
+  normalizedRegionToPixels,
+} = require("./controls/input-state");
+const { createToolResult } = require("./agent");
+const inputState = new InputState();
+let lastPointer;
+function releaseHeldInputs() {
+  if (inputState.hasHeldInputs())
+    inputState.releaseAll(driver, lastPointer).catch(() => {});
+}
 const { language, translate } = require("./i18n");
 let locale = "en";
 const tr = (text, values) => translate(locale, text, values);
@@ -983,6 +996,7 @@ function clearOverlay() {
 }
 function cancel() {
   // Whisper interrupts at speech onset, before we know the next command.
+  releaseHeldInputs();
   guard.reset(numbers.active);
   disarm();
   epoch++;
@@ -990,6 +1004,7 @@ function cancel() {
   if (!numbers.active) clearOverlay();
 }
 function stop(message = "") {
+  releaseHeldInputs();
   numbers.clear();
   shortcuts.reset();
   clearTimeout(idleTimer);
@@ -1014,6 +1029,7 @@ function listeningTip() {
     : tr("Opensky · Listening");
 }
 function finish(message, kind = "done") {
+  releaseHeldInputs();
   guard.reset(numbers.active);
   visibility?.restore();
   presence?.setToolTip(voice ? listeningTip() : "Opensky");
@@ -1058,7 +1074,12 @@ function arm() {
       }
       if (id !== monitor) return;
       if (bar.isDestroyed()) return disarm();
-      if (moved(current) || driver.typing() || bar.isFocused()) {
+      if (
+        moved(current) ||
+        driver.typing(inputState.ignoredWindowsVirtualKeys()) ||
+        bar.isFocused()
+      ) {
+        releaseHeldInputs();
         live?.interrupt();
         finish(tr("Paused. You took over."), "paused");
       }
@@ -1087,16 +1108,7 @@ async function media(kind, arg) {
     let img = await capture();
     const { width, height } = img.getSize();
     if (kind === "crop") {
-      const x = Math.floor((width * arg.x) / 1000),
-        y = Math.floor((height * arg.y) / 1000);
-      return img
-        .crop({
-          x,
-          y,
-          width: Math.max(1, Math.floor((width * arg.w) / 1000)),
-          height: Math.max(1, Math.floor((height * arg.h) / 1000)),
-        })
-        .toDataURL();
+      return img.crop(normalizedRegionToPixels(arg, width, height)).toDataURL();
     }
     if (Math.max(width, height) > 1440)
       img = img.resize(width >= height ? { width: 1440 } : { height: 1440 });
@@ -1161,12 +1173,19 @@ function doing({ action, text }) {
   return tr(
     {
       move: "Moving…",
+      mouse_move: "Moving…",
       click: "Clicking…",
       double_click: "Clicking…",
       right_click: "Clicking…",
+      drag: "Dragging…",
+      mouse_down: "Clicking…",
+      mouse_up: "Clicking…",
       type: "Typing…",
       press: "Pressing…",
+      key_down: "Pressing…",
+      key_up: "Pressing…",
       scroll: "Scrolling…",
+      screenshot: "Capturing…",
       copy_region: "Capturing…",
       record: "Recording…",
     }[action] || "Working…",
@@ -1190,7 +1209,11 @@ function progress(text) {
 let executing;
 async function act(steps, localOnly = false) {
   validate(steps);
-  if (!steps.every((s) => ["label", "line", "box", "wait"].includes(s.action)))
+  if (
+    !steps.every((s) =>
+      ["label", "line", "box", "wait", "screenshot"].includes(s.action),
+    )
+  )
     acted = true;
   return runBatch(steps, localOnly);
 }
@@ -1223,238 +1246,336 @@ async function execute(steps, localOnly, resolveStep) {
   const { signal } = guard;
   const bounds = compositor ? await driver.monitor() : primary().bounds;
   const mode = pointerMode(config.pointerMode);
-  let last = await cursor(),
+  let last = (lastPointer = await cursor()),
     result = "";
+  const screenshots = [];
+  const toDriverPoint = (point) =>
+    mac || compositor ? point : screen.dipToScreenPoint(point);
   const check = async (reviewed = false) => {
     if (token !== epoch) throw Error("Cancelled");
     const current = await cursor();
-    if (reviewed) last = current;
+    if (reviewed) last = lastPointer = current;
     if (token !== epoch) throw Error("Cancelled");
     if (
       movedDuringAction(mode, last, current) ||
       bar.isFocused() ||
-      driver.typing()
+      driver.typing(inputState.ignoredWindowsVirtualKeys())
     )
       throw Error("Paused · You took control");
     return current;
   };
-  for (const [index, step] of steps.entries()) {
-    let s = step;
-    if (resolveStep) {
+  const moveTo = async (
+    target,
+    heldButton = inputState.activeMouseButton(),
+  ) => {
+    const start = last;
+    const frames = config.slow ? 16 : 1;
+    for (let i = 1; i <= frames; i++) {
       await check();
-      s = await resolveStep(step, check);
-      await check();
-      if (!s) continue;
-      validate([s]);
-    }
-    const a = s.action;
-    if (token !== epoch) throw Error("Cancelled");
-    const pointerInput = a.includes("click") || a === "scroll";
-    let observed;
-    if (!["label", "line", "box", "open", "record"].includes(a))
-      observed = await check();
-    status(doing(s));
-    // Approval may move the pointer. Preserve the original destination for
-    // model clicks that omitted a position. Explicit built-in commands keep
-    // their existing behavior, including the local scroll shortcut.
-    if (!localOnly && a.includes("click") && s.x == null) {
-      const x = ((last.x - bounds.x) * 1000) / bounds.width,
-        y = ((last.y - bounds.y) * 1000) / bounds.height;
-      if (!(x >= 0 && y >= 0 && x < 1000 && y < 1000))
-        throw Error("Pointer outside the primary display.");
-      s = { ...s, x, y };
-    }
-    // Bind each key step before review. An earlier click may legitimately
-    // select a window, but approval must never transfer to another one.
-    const target =
-      a === "type" || a === "press" ? await keyboardTarget(signal) : null;
-    const checkKeys = async () => {
-      if (
-        target &&
-        process.platform !== "win32" &&
-        (await keyboardTarget(signal)) !== target
-      )
-        throw Error(tr("Paused · The target changed. Ask again."));
-      // A focus lookup can itself await a helper. Check takeover again.
-      await check();
-      if (process.platform === "win32" && driver.active() !== target)
-        throw Error(tr("Paused · The target changed. Ask again."));
-    };
-    const before = localOnly
-      ? {}
-      : await guard.before(s, check, { requireReview: !!resolveStep });
-    if (token !== epoch) throw Error("Cancelled");
-    const verify = async () => {
-      if (localOnly) return;
-      if (token !== epoch) throw Error("Cancelled");
-      const feedback = await guard.after(s, index < steps.length - 1);
-      if (feedback) result = [result, feedback].filter(Boolean).join(" ");
-    };
-    if (before.pressed) {
-      await delay(55);
-      await verify();
-      continue;
-    }
-    if (["label", "box", "line"].includes(a)) {
-      mark(s);
-      continue;
-    }
-    if (a === "copy_region") {
-      const data = await media("crop", s);
-      await check();
-      const prefix = "data:image/png;base64,";
-      if (!data.startsWith(prefix)) throw Error("Expected a PNG screenshot");
-      const image = new Blob(
-        [Buffer.from(data.slice(prefix.length), "base64")],
-        {
-          type: "image/png",
-        },
-      );
-      await clipboard.write([new ClipboardItem({ "image/png": image })]);
-      result = localOnly ? tr("Screenshot copied") : "Screenshot copied";
-      continue;
-    }
-    if (a === "record") {
-      ui("record", s.seconds);
-      const data = await media("record", s.seconds);
-      if (token !== epoch) return;
-      const file = path.join(
-        app.getPath("videos"),
-        "Opensky-" + Date.now() + ".webm",
-      );
-      await fs.promises.writeFile(file, Buffer.from(data));
-      result = localOnly
-        ? tr(mac ? "Saved to Movies" : "Saved to Videos")
-        : "Saved " + path.basename(file);
-      continue;
-    }
-    if (a === "open") {
-      await openProgram(s.text);
-      if (!localOnly) await delay(220);
-      await verify();
-      continue;
-    }
-    if (a === "wait") {
-      const total = Math.min(
-        5000,
-        Math.max(100, Math.round((s.seconds ?? 0.4) * 1000)),
-      );
-      for (let elapsed = 0; elapsed < total; elapsed += 100) {
-        await delay(Math.min(100, total - elapsed));
-        await check();
-      }
-      continue;
-    }
-    if (mac && !systemPreferences.isTrustedAccessibilityClient(false))
-      throw Error("Allow Accessibility in Settings to control apps.");
-    if (s.x != null && (a === "move" || pointerInput)) {
-      const p = {
-        x:
-          bounds.x +
-          Math.min(bounds.width - 1, Math.round((s.x * bounds.width) / 1000)),
-        y:
-          bounds.y +
-          Math.min(bounds.height - 1, Math.round((s.y * bounds.height) / 1000)),
+      last = lastPointer = {
+        x: Math.round(start.x + ((target.x - start.x) * i) / frames),
+        y: Math.round(start.y + ((target.y - start.y) * i) / frames),
       };
-      const start = last;
-      const frames = config.slow ? 16 : 1;
-      for (let i = 1; i <= frames; i++) {
+      await driver.move(toDriverPoint(last), heldButton);
+      if (frames > 1) await delay(12);
+    }
+  };
+  try {
+    for (const [index, step] of steps.entries()) {
+      let s = step;
+      if (resolveStep) {
         await check();
-        last = {
-          x: Math.round(start.x + ((p.x - start.x) * i) / frames),
-          y: Math.round(start.y + ((p.y - start.y) * i) / frames),
-        };
-        await driver.move(
-          mac || compositor ? last : screen.dipToScreenPoint(last),
-        );
-        if (frames > 1) await delay(12);
+        s = await resolveStep(step, check);
+        await check();
+        if (!s) continue;
+        validate([s]);
       }
-      if (a.includes("click")) await delay(15);
-      if (
+      const a = s.action;
+      if (token !== epoch) throw Error("Cancelled");
+      const pointerInput =
         a.includes("click") ||
-        (a === "scroll" && process.platform === "win32")
-      )
+        a === "scroll" ||
+        a === "drag" ||
+        a === "mouse_down" ||
+        a === "mouse_up";
+      const isMove = a === "move" || a === "mouse_move";
+      let observed;
+      if (!["label", "line", "box", "open", "record", "screenshot"].includes(a))
         observed = await check();
-    }
-    if (pointerInput) {
-      if (visibility.park(last)) {
-        await delay(35);
-        observed = await check();
+      status(doing(s));
+      // Approval may move the pointer. Preserve the original destination for
+      // model clicks that omitted a position. Explicit built-in commands keep
+      // their existing behavior, including the local scroll shortcut.
+      if (
+        !localOnly &&
+        (a.includes("click") || a === "mouse_down") &&
+        s.x == null
+      ) {
+        const x = ((last.x - bounds.x) * 1000) / bounds.width,
+          y = ((last.y - bounds.y) * 1000) / bounds.height;
+        if (!(x >= 0 && y >= 0 && x < 1000 && y < 1000))
+          throw Error("Pointer outside the primary display.");
+        s = { ...s, x, y };
       }
-      if (process.platform === "win32")
-        alignWindowsPointer(last, observed, screen, driver.move, mode);
-    }
-    if (a.includes("click")) {
-      if (!localOnly) {
-        await guard.recheck(before, s);
-        const current = await check();
+      // Bind each key step before review. An earlier click may legitimately
+      // select a window, but approval must never transfer to another one.
+      const target =
+        a === "type" || a === "press" || a === "key_down"
+          ? await keyboardTarget(signal)
+          : null;
+      const checkKeys = async () => {
+        if (
+          target &&
+          process.platform !== "win32" &&
+          (await keyboardTarget(signal)) !== target
+        )
+          throw Error(tr("Paused · The target changed. Ask again."));
+        // A focus lookup can itself await a helper. Check takeover again.
+        await check();
+        if (process.platform === "win32" && driver.active() !== target)
+          throw Error(tr("Paused · The target changed. Ask again."));
+      };
+      const before = localOnly
+        ? {}
+        : await guard.before(s, check, { requireReview: !!resolveStep });
+      if (token !== epoch) throw Error("Cancelled");
+      const verify = async () => {
+        if (localOnly) return;
+        if (token !== epoch) throw Error("Cancelled");
+        const feedback = await guard.after(s, index < steps.length - 1);
+        if (feedback) result = [result, feedback].filter(Boolean).join(" ");
+      };
+      if (before.pressed) {
+        await delay(55);
+        await verify();
+        continue;
+      }
+      if (["label", "box", "line"].includes(a)) {
+        mark(s);
+        continue;
+      }
+      if (a === "screenshot") {
+        const region = s.x != null ? { x: s.x, y: s.y, w: s.w, h: s.h } : null;
+        const url = region ? await media("crop", region) : await media("frame");
+        await check();
+        if (!url || !url.startsWith("data:image/"))
+          throw Error("No screen image from the desktop.");
+        if (!region) guard.observation = { frame: url, map: null };
+        const label = region
+          ? `Requested screenshot (region x=${region.x}, y=${region.y}, w=${region.w}, h=${region.h})`
+          : "Requested full-screen screenshot";
+        screenshots.push({ url, region, label });
+        result = [
+          result,
+          region
+            ? `Captured region screenshot (${region.x},${region.y},${region.w}x${region.h}).`
+            : "Captured full-screen screenshot.",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        continue;
+      }
+      if (a === "copy_region") {
+        const data = await media("crop", s);
+        await check();
+        const prefix = "data:image/png;base64,";
+        if (!data.startsWith(prefix)) throw Error("Expected a PNG screenshot");
+        const image = new Blob(
+          [Buffer.from(data.slice(prefix.length), "base64")],
+          {
+            type: "image/png",
+          },
+        );
+        await clipboard.write([new ClipboardItem({ "image/png": image })]);
+        result = localOnly ? tr("Screenshot copied") : "Screenshot copied";
+        continue;
+      }
+      if (a === "record") {
+        ui("record", s.seconds);
+        const data = await media("record", s.seconds);
+        if (token !== epoch) return;
+        const file = path.join(
+          app.getPath("videos"),
+          "Opensky-" + Date.now() + ".webm",
+        );
+        await fs.promises.writeFile(file, Buffer.from(data));
+        result = localOnly
+          ? tr(mac ? "Saved to Movies" : "Saved to Videos")
+          : "Saved " + path.basename(file);
+        continue;
+      }
+      if (a === "open") {
+        await openProgram(s.text);
+        if (!localOnly) await delay(220);
+        await verify();
+        continue;
+      }
+      if (a === "wait") {
+        const total = Math.min(
+          5000,
+          Math.max(100, Math.round((s.seconds ?? 0.4) * 1000)),
+        );
+        for (let elapsed = 0; elapsed < total; elapsed += 100) {
+          await delay(Math.min(100, total - elapsed));
+          await check();
+        }
+        continue;
+      }
+      if (mac && !systemPreferences.isTrustedAccessibilityClient(false))
+        throw Error("Allow Accessibility in Settings to control apps.");
+      if (s.x != null && (isMove || pointerInput)) {
+        const p = normalizedToLogical(bounds, s);
+        await moveTo(p);
+        if (a.includes("click") || a === "drag" || a === "mouse_down")
+          await delay(15);
+        if (
+          a.includes("click") ||
+          a === "drag" ||
+          a === "mouse_down" ||
+          a === "mouse_up" ||
+          (a === "scroll" && process.platform === "win32")
+        )
+          observed = await check();
+      }
+      if (pointerInput) {
+        if (visibility.park(last)) {
+          await delay(35);
+          observed = await check();
+        }
         if (process.platform === "win32")
-          alignWindowsPointer(last, current, screen, driver.move, mode);
+          alignWindowsPointer(last, observed, screen, driver.move, mode);
       }
-      await driver.click(
-        last,
-        a === "right_click" ? "right" : "left",
-        a === "double_click" ? 2 : 1,
-      );
-    }
-    if (a === "scroll") {
-      await check();
-      await driver.scroll(s.dy);
-    }
-    if (a === "press") {
-      await checkKeys();
-      // Otherwise our global stop shortcut intercepts Escape before it
-      // reaches the active app (e.g. leaving a text box in Excalidraw).
-      const sendEscape =
-        s.text.trim().toLowerCase() === "escape" &&
-        globalShortcut.isRegistered("Escape");
-      if (sendEscape) globalShortcut.unregister("Escape");
-      try {
-        await driver.press(s.text, signal);
-      } finally {
-        if (sendEscape && token === epoch && (busy || voice)) watchEscape();
+      if (a === "drag") {
+        if (!localOnly) {
+          await guard.recheck(before, s);
+          const current = await check();
+          if (process.platform === "win32")
+            alignWindowsPointer(last, current, screen, driver.move, mode);
+        }
+        const button = s.button || "left";
+        const waypoints = [
+          normalizedToLogical(bounds, { x: s.x, y: s.y }),
+          ...(s.points || []).map((pt) => normalizedToLogical(bounds, pt)),
+          normalizedToLogical(bounds, { x: s.to_x, y: s.to_y }),
+        ];
+        const pathSteps = buildDragPath(waypoints, s.duration_ms);
+        await inputState.pressMouse(driver, last, button);
+        try {
+          for (const stepPt of pathSteps) {
+            await check();
+            last = lastPointer = { x: stepPt.x, y: stepPt.y };
+            await driver.move(toDriverPoint(last), button);
+            await delay(stepPt.waitMs);
+          }
+          await check();
+        } finally {
+          if (inputState.heldMouseButtons().includes(button))
+            await inputState.releaseMouse(driver, last, button).catch(() => {});
+        }
       }
-    }
-    if (a === "type" && driver.gnome && !(await driver.typable(s.text)))
-      // Terminals paste from the selection, other apps from the clipboard.
-      await paste(s.text, {
-        places: [clipboard, clipboard.selection],
-        ClipboardItem,
-        signal,
-        beforeSend: async () => {
-          await delay(60);
-          await checkKeys();
-        },
-        send: async () => {
-          await driver.paste();
-          await delay(250);
-        },
-      });
-    else if (a === "type" && process.platform === "win32")
-      await typeWindowsText(
-        s.text,
-        driver,
-        check,
-        (ms) => {
-          if (!localOnly && token === epoch) live?.typingPause?.(ms);
-          return delay(ms);
-        },
-        target,
-      );
-    else if (a === "type") {
-      for (const chunk of linux && !driver.gnome
-        ? [s.text]
-        : s.text.match(/.{1,60}/gsu)) {
+      if (a === "mouse_down") {
+        if (!localOnly) {
+          await guard.recheck(before, s);
+          const current = await check();
+          if (process.platform === "win32")
+            alignWindowsPointer(last, current, screen, driver.move, mode);
+        }
+        await inputState.pressMouse(driver, last, s.button || "left");
+      }
+      if (a === "mouse_up") {
+        await inputState.releaseMouse(driver, last, s.button || "left");
+      }
+      if (a.includes("click")) {
+        if (!localOnly) {
+          await guard.recheck(before, s);
+          const current = await check();
+          if (process.platform === "win32")
+            alignWindowsPointer(last, current, screen, driver.move, mode);
+        }
+        await driver.click(
+          last,
+          a === "right_click" ? "right" : "left",
+          a === "double_click" ? 2 : 1,
+        );
+      }
+      if (a === "scroll") {
+        await check();
+        await driver.scroll(s.dy);
+      }
+      if (a === "key_down") {
         await checkKeys();
-        await driver.type(chunk, signal);
-        await delay(12);
+        const sendEscape =
+          s.text.trim().toLowerCase() === "escape" &&
+          globalShortcut.isRegistered("Escape");
+        if (sendEscape) globalShortcut.unregister("Escape");
+        try {
+          await inputState.pressKey(driver, s.text);
+        } finally {
+          if (sendEscape && token === epoch && (busy || voice)) watchEscape();
+        }
       }
+      if (a === "key_up") {
+        await inputState.releaseKey(driver, s.text);
+      }
+      if (a === "press") {
+        await checkKeys();
+        // Otherwise our global stop shortcut intercepts Escape before it
+        // reaches the active app (e.g. leaving a text box in Excalidraw).
+        const sendEscape =
+          s.text.trim().toLowerCase() === "escape" &&
+          globalShortcut.isRegistered("Escape");
+        if (sendEscape) globalShortcut.unregister("Escape");
+        try {
+          await driver.press(s.text, signal);
+        } finally {
+          if (sendEscape && token === epoch && (busy || voice)) watchEscape();
+        }
+      }
+      if (a === "type" && driver.gnome && !(await driver.typable(s.text)))
+        // Terminals paste from the selection, other apps from the clipboard.
+        await paste(s.text, {
+          places: [clipboard, clipboard.selection],
+          ClipboardItem,
+          signal,
+          beforeSend: async () => {
+            await delay(60);
+            await checkKeys();
+          },
+          send: async () => {
+            await driver.paste();
+            await delay(250);
+          },
+        });
+      else if (a === "type" && process.platform === "win32")
+        await typeWindowsText(
+          s.text,
+          driver,
+          check,
+          (ms) => {
+            if (!localOnly && token === epoch) live?.typingPause?.(ms);
+            return delay(ms);
+          },
+          target,
+        );
+      else if (a === "type") {
+        for (const chunk of linux && !driver.gnome
+          ? [s.text]
+          : s.text.match(/.{1,60}/gsu)) {
+          await checkKeys();
+          await driver.type(chunk, signal);
+          await delay(12);
+        }
+      }
+      if (a === "type") guard.wrote(s.text);
+      if (!localOnly) await delay(config.slow ? 250 : 55);
+      await verify();
     }
-    if (a === "type") guard.wrote(s.text);
-    if (!localOnly) await delay(config.slow ? 250 : 55);
-    await verify();
+    return createToolResult(result, screenshots);
+  } catch (error) {
+    if (inputState.hasHeldInputs())
+      await inputState.releaseAll(driver, last).catch(() => {});
+    throw error;
   }
-  return result;
 }
 // The model ChatGPT picked when nobody chose one.
 let chosen = "";
@@ -1964,6 +2085,7 @@ function windowFor(file, options) {
   return win;
 }
 function cleanup() {
+  releaseHeldInputs();
   numbers.clear();
   guard.reset();
   epoch++;

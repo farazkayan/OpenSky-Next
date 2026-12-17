@@ -76,7 +76,7 @@ function question(
   // What the click, key or text does, in the plainest terms we have.
   const effect = () => {
     if (action === "type") return "“" + visible(step.text) + "”";
-    if (action === "press") return pressing();
+    if (action === "press" || action === "key_down") return pressing();
     if (name) return clicking();
     return tr(
       "Opensky can’t read what this button does. Check the picture first.",
@@ -118,8 +118,11 @@ function question(
   } else if (action === "type") {
     title = tr("Type this?");
     details = effect();
-  } else if (action === "press") {
+  } else if (action === "press" || action === "key_down") {
     title = tr("Press {keys}?", { keys: keyNames(step.text, platform) });
+    details = where ? tr("In {app}.", { app: where }) : "";
+  } else if (action === "drag") {
+    title = tr("Drag here?");
     details = where ? tr("In {app}.", { app: where }) : "";
   } else if (name) {
     title = tr(verbs[action], { name });

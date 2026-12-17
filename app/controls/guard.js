@@ -10,6 +10,8 @@ const changed =
   "The screen changed. Check the result in the new image before continuing.";
 const safeKey =
   /^(?:tab|shift\+tab|escape|left|right|up|down|home|end|pageup|pagedown|primary\+[lfta=\-1-9]|ctrl\+(?:shift\+)?tab)$/i;
+const safeHoldKey =
+  /^(?:primary|ctrl|shift|alt|meta|tab|escape|left|right|up|down|home|end|pageup|pagedown)$/i;
 
 // A model cannot grant itself permission with a "confirmed" flag or a reply.
 // Unknown targets get the same review as explicitly sensitive ones.
@@ -24,12 +26,31 @@ function centerButton(step, item) {
 function needsReview(step) {
   // A control's name comes from the active app and cannot establish intent.
   if (step.action.includes("click")) return true;
+  if (step.action === "drag" || step.action === "mouse_down") return true;
   if (step.action === "press") return !safeKey.test(step.text);
+  if (step.action === "key_down")
+    return (
+      !safeHoldKey.test(step.text) ||
+      (step.effect != null && step.effect !== "none")
+    );
+  // Releasing held input and capturing visual screenshots never require blocking prompts.
+  if (["mouse_up", "key_up", "mouse_move", "screenshot"].includes(step.action))
+    return false;
   return ["record", "copy_region", "type"].includes(step.action);
 }
 const mutates = (s) =>
   s.action.includes("click") ||
-  ["type", "press", "scroll", "open"].includes(s.action);
+  [
+    "drag",
+    "mouse_down",
+    "mouse_up",
+    "type",
+    "press",
+    "key_down",
+    "key_up",
+    "scroll",
+    "open",
+  ].includes(s.action);
 const stale = () => {
   throw Error("Paused · The target changed. Ask again.");
 };

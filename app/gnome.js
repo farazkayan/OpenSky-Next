@@ -291,11 +291,36 @@ function gnome(options) {
         throw Error("Invalid pointer coordinates.");
       await portal.call("move", { x, y });
     },
+    mouseDown: ({ x, y } = {}, button = "left") =>
+      portal.call("mouse_down", {
+        ...(Number.isSafeInteger(x) && Number.isSafeInteger(y) ? { x, y } : {}),
+        button:
+          button === "right"
+            ? "right"
+            : button === "middle"
+              ? "middle"
+              : "left",
+      }),
+    mouseUp: ({ x, y } = {}, button = "left") =>
+      portal.call("mouse_up", {
+        ...(Number.isSafeInteger(x) && Number.isSafeInteger(y) ? { x, y } : {}),
+        button:
+          button === "right"
+            ? "right"
+            : button === "middle"
+              ? "middle"
+              : "left",
+      }),
     click: ({ x, y }, button, count) =>
       portal.call("click", {
         x,
         y,
-        button: button === "right" ? "right" : "left",
+        button:
+          button === "right"
+            ? "right"
+            : button === "middle"
+              ? "middle"
+              : "left",
         count,
       }),
     async scroll(dy) {
@@ -303,6 +328,8 @@ function gnome(options) {
       const steps = Math.sign(dy) * Math.max(1, Math.round(Math.abs(dy) / 100));
       await portal.call("scroll", { steps });
     },
+    keyDown: (name) => portal.call("key_down", { key: symbols[name] ?? name }),
+    keyUp: (name) => portal.call("key_up", { key: symbols[name] ?? name }),
     press: (names) =>
       portal.call("press", {
         // The helper finds letters on the active keyboard layout.

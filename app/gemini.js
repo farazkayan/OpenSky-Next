@@ -2,8 +2,13 @@ const WebSocket = require("ws");
 const { isDeepStrictEqual } = require("node:util");
 const { setTimeout: delay } = require("node:timers/promises");
 const { validate, local } = require("./commands");
-const { AgentSession } = require("./agent");
+const { AgentSession, unpackToolResult } = require("./agent");
 const { matchLabel, readWords } = require("./pointing");
+
+function parseDataUrl(url) {
+  const match = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(url || "");
+  return match ? { mimeType: match[1], data: match[2] } : null;
+}
 const { isLoud } = require("./speech");
 const { google, router } = require("./gemini-wire");
 const { liveModels } = require("./providers");
@@ -527,6 +532,8 @@ class Gemini {
         turn.observed = true;
       }
       let loopNote;
+      const capturedShots = [];
+      let endedWithScreenshot = false;
       for (const [i, steps] of batches.entries()) {
         const skip = repeat || (i > 0 && single);
         let input = steps;
@@ -544,7 +551,15 @@ class Gemini {
             "This action already ran. The duplicate was skipped. Stop and wait for a new request.";
         } else {
           try {
-            output = await this.act(input);
+            const raw = await this.act(input);
+            const unpacked = unpackToolResult(raw);
+            output = unpacked.text;
+            if (unpacked.screenshots.length) {
+              capturedShots.push(...unpacked.screenshots);
+              endedWithScreenshot = input.at(-1)?.action === "screenshot";
+            } else {
+              endedWithScreenshot = false;
+            }
           } catch (e) {
             if (this.turn !== turn) return;
             const feedback =
@@ -598,15 +613,33 @@ class Gemini {
         return;
       }
       this.arm();
-      const data = await this.screen.update(this.direct);
-      if (this.turn !== turn) return;
-      const hint = this.observe && (await this.observe(this.screen.previous));
-      if (this.turn !== turn) return;
+      let payload;
+      let hint = "";
+      if (capturedShots.length) {
+        const inlineImages = capturedShots
+          .map((shot) => parseDataUrl(shot.url))
+          .filter(Boolean);
+        if (!endedWithScreenshot) {
+          const data = await this.screen.update(this.direct);
+          if (this.turn !== turn) return;
+          if (data) inlineImages.push({ mimeType: "image/jpeg", data });
+          hint =
+            (this.observe && (await this.observe(this.screen.previous))) || "";
+          if (this.turn !== turn) return;
+        }
+        payload = inlineImages;
+      } else {
+        payload = await this.screen.update(this.direct);
+        if (this.turn !== turn) return;
+        hint =
+          (this.observe && (await this.observe(this.screen.previous))) || "";
+        if (this.turn !== turn) return;
+      }
       const extra = [loopNote, hint].filter(Boolean).join("\n");
       if (extra) results.at(-1).response.output += "\n" + extra;
       turn.pending = null;
       this.deadline(turn);
-      for (const message of this.wire.results(results, data))
+      for (const message of this.wire.results(results, payload))
         this.send(message);
     } catch (e) {
       if (this.turn === turn) throw e;

@@ -69,6 +69,13 @@ function google(key, model, preferences) {
     ],
     results: (calls, data, finished = false) => {
       if (finished) for (const call of calls) call.scheduling = "SILENT";
+      else if (Array.isArray(data))
+        calls.at(-1).parts = data.map((img) => ({
+          inlineData: {
+            mimeType: img.mimeType || "image/jpeg",
+            data: img.data,
+          },
+        }));
       else
         calls.at(-1).parts = [{ inlineData: { mimeType: "image/jpeg", data } }];
       return [{ toolResponse: { functionResponses: calls } }];
@@ -123,13 +130,13 @@ function router(key, model, preferences) {
       },
     }),
     audio: (audio) => ({ type: "input_audio_buffer.append", audio }),
-    image: (data) =>
+    image: (data, mimeType = "image/jpeg") =>
       message({
         type: "input_image",
-        image_url: "data:image/jpeg;base64," + data,
+        image_url: "data:" + mimeType + ";base64," + data,
       }),
     text: (text) => [message({ type: "input_text", text }), respond],
-    results: (calls, _data, finished = false) => [
+    results: (calls, data, finished = false) => [
       ...calls.map((c) =>
         item({
           type: "function_call_output",
@@ -137,6 +144,18 @@ function router(key, model, preferences) {
           output: c.response.output,
         }),
       ),
+      ...(!finished && Array.isArray(data)
+        ? data.map((img) =>
+            message({
+              type: "input_image",
+              image_url:
+                "data:" +
+                (img.mimeType || "image/jpeg") +
+                ";base64," +
+                img.data,
+            }),
+          )
+        : []),
       ...(finished ? [] : [respond]),
     ],
     read(e) {

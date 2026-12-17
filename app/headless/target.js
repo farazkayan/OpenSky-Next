@@ -3,8 +3,9 @@
 // screen when the prompt appeared, and only runs once that is back.
 const { setTimeout: sleep } = require("node:timers/promises");
 
-const pointer = (a) => a.includes("click") || a === "scroll";
-const keyboard = (a) => a === "type" || a === "press";
+const pointer = (a) =>
+  a.includes("click") || a === "scroll" || a === "drag" || a === "mouse_down";
+const keyboard = (a) => a === "type" || a === "press" || a === "key_down";
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const changed = () => Error("Paused · The target changed. Ask again.");
 const cancelled = (signal) => {
@@ -39,9 +40,15 @@ async function bindTarget(steps, screen, { signal, review = true } = {}) {
     if (
       s.x != null &&
       s.y != null &&
-      (s.action === "move" || pointer(s.action))
+      (s.action === "move" ||
+        s.action === "mouse_move" ||
+        s.action === "mouse_up" ||
+        pointer(s.action))
     ) {
-      positioned = { x: s.x, y: s.y };
+      positioned =
+        s.action === "drag" && s.to_x != null && s.to_y != null
+          ? { x: s.to_x, y: s.to_y }
+          : { x: s.x, y: s.y };
       return s;
     }
     if (!review || !pointer(s.action) || s.x != null) return s;
@@ -52,11 +59,15 @@ async function bindTarget(steps, screen, { signal, review = true } = {}) {
       throw Error("Pointer outside the primary display.");
     return { ...s, x, y };
   });
-  // A click or open can move focus or change what is on screen, so a later
-  // step whose target no longer matches stops the batch there, and the rest
-  // is bound and approved again. Before that, any mismatch stops the batch.
+  // A click, drag, mouse_down or open can move focus or change what is on
+  // screen, so a later step whose target no longer matches stops the batch
+  // there, and the rest is bound and approved again.
   const first = bound.findIndex(
-    (s) => s.action.includes("click") || s.action === "open",
+    (s) =>
+      s.action.includes("click") ||
+      s.action === "open" ||
+      s.action === "drag" ||
+      s.action === "mouse_down",
   );
   const later = new Set(first < 0 ? [] : bound.slice(first + 1));
   const focus = async () => {
@@ -106,8 +117,11 @@ async function bindTarget(steps, screen, { signal, review = true } = {}) {
     // Before every input of the approved batch. A thrown error with
     // `retarget` names the first step that needs a new approval.
     async verify(step, method) {
+      if (method === "mouseUp" || method === "keyUp") return;
       await display();
-      const checkPatch = review && (method === "click" || method === "scroll");
+      const checkPatch =
+        review &&
+        (method === "click" || method === "scroll" || method === "mouseDown");
       const ok = keyboard(step.action)
         ? (await focus()) === window
         : !checkPatch || (await shown(step));

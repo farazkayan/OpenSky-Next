@@ -722,6 +722,8 @@ const korean = {
   "Mouse takeover": "마우스 개입",
   "Slow pointer": "느린 포인터",
   "Run setup": "설정 다시 실행",
+  "Dragging…": "드래그 중…",
+  "Drag here?": "여기에서 드래그할까요?",
 };
 
 const simplifiedChinese = {
@@ -1443,6 +1445,8 @@ const simplifiedChinese = {
   "Mouse takeover": "鼠标接管",
   "Slow pointer": "放慢指针",
   "Run setup": "重新设置",
+  "Dragging…": "正在拖动…",
+  "Drag here?": "在此拖动？",
 };
 
 const traditionalChinese = {
@@ -2165,6 +2169,8 @@ const traditionalChinese = {
   "Mouse takeover": "滑鼠接管",
   "Slow pointer": "放慢指標",
   "Run setup": "重新設定",
+  "Dragging…": "正在拖曳…",
+  "Drag here?": "在此拖曳？",
 };
 
 const translations = {

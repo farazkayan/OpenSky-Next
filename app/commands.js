@@ -226,15 +226,25 @@ class LocalCommands {
       this.previous = { at: this.now(), direction: Math.sign(step.dy) };
   }
 }
+const mouseButtons = ["left", "right", "middle"];
+const singleKeyOnly =
+  /^(?:primary|ctrl|alt|shift|meta|[a-z0-9,./=[\]-]|space|enter|tab|escape|backspace|delete|home|end|left|right|up|down|pageup|pagedown)$/i;
 const actions = [
   "open",
   "move",
+  "mouse_move",
   "click",
   "double_click",
   "right_click",
+  "drag",
+  "mouse_down",
+  "mouse_up",
   "scroll",
   "press",
+  "key_down",
+  "key_up",
   "type",
+  "screenshot",
   "label",
   "box",
   "line",
@@ -244,11 +254,16 @@ const actions = [
 ];
 const { effects } = require("./controls/cost");
 const number = { type: "number", minimum: 0, maximum: 1000 };
+const pointSchema = {
+  type: "object",
+  required: ["x", "y"],
+  properties: { x: number, y: number },
+};
 const tool = {
   type: "function",
   name: "desktop",
   description:
-    "Perform one or more ordered actions per call, including waits. All positions and dimensions use 0 to 1000 on each axis. Inspect the new screen before the next batch.",
+    "Perform one or more ordered actions per call, including waits, screenshots, smooth drags, and mouse/key holds. All positions and dimensions use 0 to 1000 on each axis (origin top left). Use screenshot (full screen or x,y,w,h region) to inspect the screen on demand.",
   parameters: {
     type: "object",
     required: ["steps"],
@@ -265,10 +280,33 @@ const tool = {
             y: number,
             w: number,
             h: number,
+            to_x: number,
+            to_y: number,
+            from: pointSchema,
+            to: pointSchema,
+            points: {
+              type: "array",
+              items: pointSchema,
+              description:
+                "Optional intermediate drag waypoints [{x, y}] in 0–1000 coordinates.",
+            },
+            button: {
+              type: "string",
+              enum: mouseButtons,
+              description:
+                "Mouse button for drag, mouse_down, or mouse_up. Defaults to left.",
+            },
+            duration_ms: {
+              type: "number",
+              minimum: 50,
+              maximum: 10000,
+              description:
+                "Drag duration in milliseconds (50–10000). Defaults to 400.",
+            },
             text: {
               type: "string",
               description:
-                "Literal typing, label, shortcut or app name: " +
+                "Literal typing, label, shortcut, single key for key_down/key_up, or app name: " +
                 appNames.join(", "),
             },
             dy: {
@@ -277,7 +315,8 @@ const tool = {
             },
             seconds: {
               type: "number",
-              description: "Recording length, 1–15 seconds",
+              description:
+                "Recording length (1–15s) or wait duration (0.1–5s).",
             },
             effect: {
               type: "string",
@@ -301,6 +340,28 @@ const actionAliases = {
   copyregion: "copy_region",
   "copy-region": "copy_region",
   "copy region": "copy_region",
+  mousedown: "mouse_down",
+  "mouse-down": "mouse_down",
+  "mouse down": "mouse_down",
+  mouseup: "mouse_up",
+  "mouse-up": "mouse_up",
+  "mouse up": "mouse_up",
+  mousemove: "mouse_move",
+  "mouse-move": "mouse_move",
+  "mouse move": "mouse_move",
+  keydown: "key_down",
+  "key-down": "key_down",
+  "key down": "key_down",
+  keyup: "key_up",
+  "key-up": "key_up",
+  "key up": "key_up",
+  drag_and_drop: "drag",
+  "drag-and-drop": "drag",
+  "drag and drop": "drag",
+  capture: "screenshot",
+  take_screenshot: "screenshot",
+  capture_screen: "screenshot",
+  screen_capture: "screenshot",
   key: "press",
   hotkey: "press",
   shortcut: "press",
@@ -317,6 +378,9 @@ function normalizeNumber(value) {
   const trimmed = value.trim();
   return numericString.test(trimmed) ? Number(trimmed) : value;
 }
+function validCoord(n) {
+  return Number.isFinite(n) && n >= 0 && n <= 1000;
+}
 function normalizeStep(step) {
   if (!step || typeof step !== "object") return;
   if (typeof step.action === "string") {
@@ -325,8 +389,59 @@ function normalizeStep(step) {
   }
   if (typeof step.effect === "string")
     step.effect = step.effect.trim().toLowerCase();
-  for (const field of ["x", "y", "w", "h", "dy", "seconds"]) {
+  if (typeof step.button === "string")
+    step.button = step.button.trim().toLowerCase();
+  if (
+    step.action === "screenshot" &&
+    step.region &&
+    typeof step.region === "object"
+  ) {
+    for (const field of ["x", "y", "w", "h"]) {
+      if (step[field] == null && step.region[field] != null)
+        step[field] = step.region[field];
+    }
+    if (step.w == null && step.region.width != null) step.w = step.region.width;
+    if (step.h == null && step.region.height != null)
+      step.h = step.region.height;
+  }
+  if (step.action === "drag") {
+    if (step.from && typeof step.from === "object") {
+      if (step.x == null && step.from.x != null) step.x = step.from.x;
+      if (step.y == null && step.from.y != null) step.y = step.from.y;
+    }
+    if (step.x == null && step.from_x != null) step.x = step.from_x;
+    if (step.y == null && step.from_y != null) step.y = step.from_y;
+    if (step.to && typeof step.to === "object") {
+      if (step.to_x == null && step.to.x != null) step.to_x = step.to.x;
+      if (step.to_y == null && step.to.y != null) step.to_y = step.to.y;
+    }
+  }
+  if (
+    (step.action === "key_down" || step.action === "key_up") &&
+    step.text == null &&
+    typeof step.key === "string"
+  ) {
+    step.text = step.key;
+  }
+  for (const field of [
+    "x",
+    "y",
+    "w",
+    "h",
+    "to_x",
+    "to_y",
+    "dy",
+    "seconds",
+    "duration_ms",
+  ]) {
     if (step[field] != null) step[field] = normalizeNumber(step[field]);
+  }
+  if (Array.isArray(step.points)) {
+    step.points = step.points.map((pt) =>
+      pt && typeof pt === "object"
+        ? { x: normalizeNumber(pt.x), y: normalizeNumber(pt.y) }
+        : pt,
+    );
   }
 }
 function validate(steps) {
@@ -337,7 +452,7 @@ function validate(steps) {
     if (!s || !actions.includes(s.action)) throw Error("Unsupported action");
     const { action: a, x, y, w, h } = s;
     if (
-      ["open", "type", "press", "label"].includes(a) &&
+      ["open", "type", "press", "label", "key_down", "key_up"].includes(a) &&
       (typeof s.text !== "string" || !s.text || s.text.length > 5000)
     )
       throw Error("Invalid text");
@@ -349,6 +464,10 @@ function validate(steps) {
     if (a === "press") {
       s.text = normalizeShortcut(s.text);
       if (!chordOnly.test(s.text)) throw Error("Unsupported shortcut");
+    }
+    if (a === "key_down" || a === "key_up") {
+      s.text = normalizeShortcut(s.text);
+      if (!singleKeyOnly.test(s.text)) throw Error("Unsupported key");
     }
     if (a === "scroll" && (!Number.isInteger(s.dy) || Math.abs(s.dy) > 3000))
       throw Error("Invalid scroll amount");
@@ -363,13 +482,44 @@ function validate(steps) {
       (!Number.isFinite(s.seconds) || s.seconds <= 0 || s.seconds > 5)
     )
       throw Error("Wait 0.1–5 seconds");
+    if (["drag", "mouse_down", "mouse_up"].includes(a)) {
+      if (s.button == null) s.button = "left";
+      else if (!mouseButtons.includes(s.button))
+        throw Error("Invalid mouse button");
+    }
+    if (a === "drag") {
+      if (![x, y].every(validCoord)) throw Error("Invalid position");
+      if (![s.to_x, s.to_y].every(validCoord))
+        throw Error("Invalid drag destination");
+      if (s.duration_ms == null) s.duration_ms = 400;
+      else if (
+        !Number.isFinite(s.duration_ms) ||
+        s.duration_ms < 50 ||
+        s.duration_ms > 10000
+      )
+        throw Error("Invalid drag duration");
+      if (s.points != null) {
+        if (
+          !Array.isArray(s.points) ||
+          s.points.some(
+            (pt) =>
+              !pt ||
+              typeof pt !== "object" ||
+              !validCoord(pt.x) ||
+              !validCoord(pt.y),
+          )
+        )
+          throw Error("Invalid drag points");
+      }
+    }
     if (
-      ["move", "label", "line", "box", "copy_region"].includes(a) ||
+      ["move", "mouse_move", "label", "line", "box", "copy_region"].includes(
+        a,
+      ) ||
       x != null ||
       y != null
     ) {
-      if (![x, y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1000))
-        throw Error("Invalid position");
+      if (![x, y].every(validCoord)) throw Error("Invalid position");
     }
     if (
       ["box", "line", "copy_region"].includes(a) &&
@@ -378,6 +528,18 @@ function validate(steps) {
         y + h > 1000)
     )
       throw Error("Invalid region");
+    if (a === "screenshot") {
+      const hasRegion = [x, y, w, h].some((v) => v != null);
+      if (hasRegion) {
+        if (
+          ![x, y].every(validCoord) ||
+          ![w, h].every((n) => Number.isFinite(n) && n > 0) ||
+          x + w > 1000 ||
+          y + h > 1000
+        )
+          throw Error("Invalid region");
+      }
+    }
   }
   return steps;
 }
@@ -391,6 +553,8 @@ module.exports = {
   programs,
   folders,
   actions,
+  mouseButtons,
+  singleKeyOnly,
   appNames,
   validate,
   tool,

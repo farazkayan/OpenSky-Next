@@ -3,7 +3,31 @@ const { Speech, noTranscript } = require("./speech");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
 const { tool, validate, LocalCommands } = require("./commands");
-const { AgentSession, parseToolArguments } = require("./agent");
+const {
+  AgentSession,
+  parseToolArguments,
+  unpackToolResult,
+} = require("./agent");
+
+// Keep conversation history lean by stripping image payloads and per-frame
+// control observations from older user turns once the model has processed them.
+const ephemeralParts = new WeakSet();
+const ephemeral = (part) => {
+  ephemeralParts.add(part);
+  return part;
+};
+
+function stripPriorImages(messages) {
+  for (const msg of messages) {
+    if (msg?.role === "user" && Array.isArray(msg.content)) {
+      msg.content = msg.content.filter(
+        (part) => part?.type !== "image_url" && !ephemeralParts.has(part),
+      );
+      if (!msg.content.length)
+        msg.content = [{ type: "text", text: "Previous screen inspection." }];
+    }
+  }
+}
 
 // This check only adds a hint to the displayed answer. Some gateways leave
 // a closing tool tag and an extra brace after the JSON. Never dispatch it.
@@ -109,7 +133,9 @@ class ChatCompletions {
           return;
         }
         if (step) {
-          const result = await this.act(validate([step]), true);
+          const result = unpackToolResult(
+            await this.act(validate([step]), true),
+          ).text;
           if (turn.signal.aborted) return;
           this.shortcuts.completed(step);
           this.done(result || "Done · " + text);
@@ -136,22 +162,63 @@ class ChatCompletions {
         : { type: "text", text };
       const seen = new Set();
       const agent = new AgentSession();
+      let pendingScreenshots = [];
+      let endedWithScreenshot = false;
       for (let i = 0; ; i++) {
         this.arm();
         if (!dialogue) {
-          this.status("Looking…");
-          const url = await this.frame();
-          if (turn.signal.aborted) return;
-          const hint = this.observe && (await this.observe(url));
-          if (turn.signal.aborted) return;
-          const content = [
-            i
-              ? { type: "text", text: "Updated screen after your actions." }
-              : prompt,
-            ...(hint ? [{ type: "text", text: hint }] : []),
-            { type: "image_url", image_url: { url } },
-          ];
-          messages.push({ role: "user", content });
+          const shots = pendingScreenshots.splice(0);
+          const skipAutoFrame = endedWithScreenshot;
+          endedWithScreenshot = false;
+          if (this.vision === false) {
+            const content = [
+              i
+                ? {
+                    type: "text",
+                    text: shots.length
+                      ? "The active model cannot accept image input. Continue without visual inspection."
+                      : "Continue after your actions.",
+                  }
+                : prompt,
+            ];
+            messages.push({ role: "user", content });
+          } else if (shots.length) {
+            const content = [];
+            for (const shot of shots) {
+              if (shot.label) content.push({ type: "text", text: shot.label });
+              content.push({ type: "image_url", image_url: { url: shot.url } });
+            }
+            if (!skipAutoFrame) {
+              this.status("Looking…");
+              const url = await this.frame();
+              if (turn.signal.aborted) return;
+              const hint = this.observe && (await this.observe(url));
+              if (turn.signal.aborted) return;
+              content.push({
+                type: "text",
+                text: "Updated screen after your actions.",
+              });
+              if (hint) content.push(ephemeral({ type: "text", text: hint }));
+              content.push(
+                ephemeral({ type: "image_url", image_url: { url } }),
+              );
+            }
+            messages.push({ role: "user", content });
+          } else {
+            this.status("Looking…");
+            const url = await this.frame();
+            if (turn.signal.aborted) return;
+            const hint = this.observe && (await this.observe(url));
+            if (turn.signal.aborted) return;
+            const content = [
+              i
+                ? { type: "text", text: "Updated screen after your actions." }
+                : prompt,
+              ...(hint ? [ephemeral({ type: "text", text: hint })] : []),
+              ephemeral({ type: "image_url", image_url: { url } }),
+            ];
+            messages.push({ role: "user", content });
+          }
         }
         this.status("Thinking…");
         const requestSignal = AbortSignal.any([
@@ -241,7 +308,7 @@ class ChatCompletions {
           if (turn.signal.aborted) return;
           const feedback = agent.recover(e, rawSteps);
           if (!feedback) throw e;
-          messages.at(-1).content.splice(1);
+          stripPriorImages(messages);
           messages.push(message, {
             role: "tool",
             tool_call_id: call.id,
@@ -250,11 +317,22 @@ class ChatCompletions {
           continue;
         }
         if (turn.signal.aborted) return;
-        const check = agent.record(checked, result);
-        const output = [result || "Executed", check.note]
+        const { text: resultText, screenshots } = unpackToolResult(result);
+        if (screenshots.length) {
+          pendingScreenshots.push(...screenshots);
+          endedWithScreenshot = checked.at(-1)?.action === "screenshot";
+        } else {
+          endedWithScreenshot = false;
+        }
+        const check = agent.record(checked, resultText);
+        const noVisionNote =
+          screenshots.length && this.vision === false
+            ? "Screenshot captured, but the active model cannot accept image input. Visual inspection is unavailable."
+            : "";
+        const output = [resultText || "Executed", noVisionNote, check.note]
           .filter(Boolean)
           .join("\n");
-        messages.at(-1).content.splice(1);
+        stripPriorImages(messages);
         messages.push(message, {
           role: "tool",
           tool_call_id: call.id,

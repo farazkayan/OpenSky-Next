@@ -58,16 +58,23 @@ function alignWindowsPointer(target, current, screen, move, mode) {
   throw Error("Paused · The pointer moved off target");
 }
 
-function* windowsKeys(held) {
+function* windowsKeys(held, ignoredKeys) {
+  const ignored =
+    ignoredKeys instanceof Set
+      ? ignoredKeys
+      : ignoredKeys
+        ? new Set(ignoredKeys)
+        : null;
   for (let vk = 8; vk < 223; vk++) {
     // VK_GAMEPAD_A through VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT are controller
     // states. A separately mapped keyboard key still counts as typing.
     if (vk >= 0xc3 && vk <= 0xda) continue;
+    if (ignored?.has(vk)) continue;
     if (held(vk) < 0) yield vk;
   }
 }
-function windowsTyping(held) {
-  return !windowsKeys(held).next().done;
+function windowsTyping(held, ignoredKeys) {
+  return !windowsKeys(held, ignoredKeys).next().done;
 }
 
 // Notepad can repeat the last VK_PACKET character in a burst. Give the

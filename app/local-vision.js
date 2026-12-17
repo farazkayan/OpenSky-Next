@@ -2,7 +2,11 @@ const { conversation } = require("./conversation");
 const { LocalCommands, validate, tool } = require("./commands");
 const { pointTarget } = require("./controls/map");
 const { instructions } = require("./realtime");
-const { AgentSession, extractJsonObject } = require("./agent");
+const {
+  AgentSession,
+  extractJsonObject,
+  unpackToolResult,
+} = require("./agent");
 
 const { Speech, noTranscript } = require("./speech");
 const {
@@ -256,7 +260,9 @@ class LocalVision {
           return;
         }
         if (step) {
-          const result = await this.act(validate([step]), true);
+          const result = unpackToolResult(
+            await this.act(validate([step]), true),
+          ).text;
           if (signal.aborted) return;
           this.shortcuts.completed(step);
           this.done(result || "Done · " + text);
@@ -313,7 +319,9 @@ class LocalVision {
       const agent = new AgentSession();
       let acted = false,
         last,
-        retry;
+        retry,
+        pendingScreenshots = [],
+        endedWithScreenshot = false;
       for (let i = 0; ; i++) {
         this.arm();
         this.status(dialogue ? "Thinking locally…" : "Looking…");
@@ -333,16 +341,9 @@ class LocalVision {
           if (!answer.trim()) throw Error("Missing local model response.");
           return this.answer(text, answer);
         }
-        const frame = await this.frame();
-        if (signal.aborted) return;
-        if (
-          typeof frame !== "string" ||
-          !frame.startsWith("data:image/") ||
-          !frame.includes(",")
-        )
-          throw Error("Missing screen image.");
-        const hint = this.observe && (await this.observe(frame));
-        if (signal.aborted) return;
+        const shots = pendingScreenshots.splice(0);
+        const skipAutoFrame = endedWithScreenshot;
+        endedWithScreenshot = false;
         const prompt = target
           ? "Point to the center of the " +
             target +
@@ -350,22 +351,80 @@ class LocalVision {
           : retry ||
             (i ? "Here is the updated screen. Continue only if needed." : text);
         retry = undefined;
-        const annotated = hint ? hint + "\n" + prompt : prompt;
-        messages.push(
-          studio
-            ? {
-                role: "user",
-                content: [
-                  { type: "image_url", image_url: { url: frame } },
-                  { type: "text", text: annotated },
-                ],
-              }
-            : {
-                role: "user",
-                content: annotated,
-                images: [frame.split(",")[1]],
-              },
-        );
+        if (this.vision === false) {
+          messages.push({
+            role: "user",
+            content: shots.length
+              ? "The active model cannot accept image input. Continue without visual inspection.\n" +
+                prompt
+              : prompt,
+          });
+        } else if (shots.length) {
+          const imageUrls = shots.map((s) => s.url);
+          const labels = shots.map((s) => s.label).filter(Boolean);
+          let hint = "";
+          if (!skipAutoFrame) {
+            const frame = await this.frame();
+            if (signal.aborted) return;
+            if (
+              typeof frame !== "string" ||
+              !frame.startsWith("data:image/") ||
+              !frame.includes(",")
+            )
+              throw Error("Missing screen image.");
+            hint = (this.observe && (await this.observe(frame))) || "";
+            if (signal.aborted) return;
+            imageUrls.push(frame);
+          }
+          const annotated = [...labels, hint, prompt]
+            .filter(Boolean)
+            .join("\n");
+          messages.push(
+            studio
+              ? {
+                  role: "user",
+                  content: [
+                    ...imageUrls.map((url) => ({
+                      type: "image_url",
+                      image_url: { url },
+                    })),
+                    { type: "text", text: annotated },
+                  ],
+                }
+              : {
+                  role: "user",
+                  content: annotated,
+                  images: imageUrls.map((url) => url.split(",")[1]),
+                },
+          );
+        } else {
+          const frame = await this.frame();
+          if (signal.aborted) return;
+          if (
+            typeof frame !== "string" ||
+            !frame.startsWith("data:image/") ||
+            !frame.includes(",")
+          )
+            throw Error("Missing screen image.");
+          const hint = this.observe && (await this.observe(frame));
+          if (signal.aborted) return;
+          const annotated = hint ? hint + "\n" + prompt : prompt;
+          messages.push(
+            studio
+              ? {
+                  role: "user",
+                  content: [
+                    { type: "image_url", image_url: { url: frame } },
+                    { type: "text", text: annotated },
+                  ],
+                }
+              : {
+                  role: "user",
+                  content: annotated,
+                  images: [frame.split(",")[1]],
+                },
+          );
+        }
         this.status("Thinking locally…");
         const content = await this.complete(messages, !!target, signal);
         if (signal.aborted) return;
@@ -433,8 +492,21 @@ class LocalVision {
         }
         if (signal.aborted) return;
         acted = true;
-        const check = agent.record(checked, result);
-        const note = [result, check.note].filter(Boolean).join("\n");
+        const { text: resultText, screenshots } = unpackToolResult(result);
+        if (screenshots.length) {
+          pendingScreenshots.push(...screenshots);
+          endedWithScreenshot = checked.at(-1)?.action === "screenshot";
+        } else {
+          endedWithScreenshot = false;
+        }
+        const check = agent.record(checked, resultText);
+        const noVisionNote =
+          screenshots.length && this.vision === false
+            ? "Screenshot captured, but the active model cannot accept image input. Visual inspection is unavailable."
+            : "";
+        const note = [resultText, noVisionNote, check.note]
+          .filter(Boolean)
+          .join("\n");
         if (note) messages.push({ role: "user", content: note });
       }
     } catch (e) {
