@@ -454,7 +454,15 @@ function validate(steps) {
     if (!s || !actions.includes(s.action)) throw Error("Unsupported action");
     const { action: a, x, y, w, h } = s;
     if (
-      ["open", "type", "press", "label", "point", "key_down", "key_up"].includes(a) &&
+      [
+        "open",
+        "type",
+        "press",
+        "label",
+        "point",
+        "key_down",
+        "key_up",
+      ].includes(a) &&
       (typeof s.text !== "string" || !s.text || s.text.length > 5000)
     )
       throw Error("Invalid text");
