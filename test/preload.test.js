@@ -110,6 +110,22 @@ function review(decode, tall = 0) {
   return { sent, elements, ready };
 }
 
+
+test("the overlay accepts only its scoped visual events", () => {
+  const { sky, calls } = bar();
+  for (const name of ["mark", "clear", "cursor", "cursor-hide"])
+    sky.on(name, () => {});
+  assert.deepEqual(
+    calls.map(([method, channel]) => [method, channel]),
+    [
+      ["on", "mark"],
+      ["on", "clear"],
+      ["on", "cursor"],
+      ["on", "cursor-hide"],
+    ],
+  );
+});
+
 test("a broken preview cancels the action without enabling approval", async () => {
   const { sent, elements, ready } = review(async () => {
     throw Error("unreadable sample");
