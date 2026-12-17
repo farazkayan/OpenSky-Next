@@ -2,16 +2,16 @@
 
 # Every screen
 
-100 screens. Open [the prototype](prototype.html) in a browser to use them, or add a name to its address to go straight to one, such as `prototype.html#ask-send`. [FLOWS.md](FLOWS.md) explains the order, and [DESIGN.md](../DESIGN.md) the rules.
+103 screens. Open [the prototype](prototype.html) in a browser to use them, or add a name to its address to go straight to one, such as `prototype.html#ask-send`. [FLOWS.md](FLOWS.md) explains the order, and [DESIGN.md](../DESIGN.md) the rules.
 
 - [Setup](#setup) (8)
-- [Choose your AI](#choose-your-ai) (15)
+- [Choose your AI](#choose-your-ai) (16)
 - [Permissions](#permissions) (5)
 - [Practice](#practice) (5)
 - [The bar](#the-bar) (10)
 - [Asking first](#asking-first) (8)
 - [On screen marks](#on-screen-marks) (4)
-- [Settings](#settings) (16)
+- [Settings](#settings) (18)
 - [Menus](#menus) (6)
 - [When something is off](#when-something-is-off) (14)
 - [Updates](#updates) (3)
@@ -152,6 +152,12 @@
 `server-done` · Lists its models and marks the ones that can’t see.
 
 <img src="screens/server-done.jpg" width="500" alt="Your own server: connected" />
+
+### Your own server: type the model
+
+`server-name` · Some services list models under names that don’t work.
+
+<img src="screens/server-name.jpg" width="500" alt="Your own server: type the model" />
 
 ### Your own server: no answer
 
@@ -392,6 +398,18 @@
 `settings-voice` · On or off, the language, and where the sound goes.
 
 <img src="screens/settings-voice.jpg" width="500" alt="Voice" />
+
+### Voice heard by ChatGPT
+
+`settings-voice-chatgpt` · Only with ChatGPT. On Linux it starts this way.
+
+<img src="screens/settings-voice-chatgpt.jpg" width="500" alt="Voice heard by ChatGPT" />
+
+### Voice with a live conversation
+
+`settings-voice-google` · Any other AI: one line says who hears you.
+
+<img src="screens/settings-voice-google.jpg" width="500" alt="Voice with a live conversation" />
 
 ### Language
 

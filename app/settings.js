@@ -109,6 +109,35 @@ function aiStatus() {
     ? tr("Key from {variable}", { variable: saved.env })
     : tr("Key saved on {computer}", { computer: here() });
 }
+// Where the sound goes. Only ChatGPT works both ways without a live
+// conversation, so only there it's a choice.
+function hearing() {
+  const computer = { computer: here() };
+  if (prefs.provider !== "chatgpt")
+    return tip(
+      prefs.hears === "ai"
+        ? tr("{service} hears you directly while you talk.", {
+            service: tr(serviceName(prefs.provider)),
+          })
+        : tr(
+            "Speech is turned into text on {computer}. The sound is never saved or sent.",
+            computer,
+          ),
+    );
+  return (
+    prefs.voice &&
+    toggles(
+      tr("Turn speech into text on {computer}", computer),
+      tr(
+        prefs.hears === "here"
+          ? "The sound is never saved or sent"
+          : "Off. ChatGPT hears you directly.",
+      ),
+      prefs.hears === "here",
+      attempt((on) => set("localVoice", on)),
+    )
+  );
+}
 const connect = (connection, model) =>
   sky.invoke("connect", { connection, model }).then(applyPrefs);
 
@@ -328,16 +357,7 @@ const pages = {
           prefs.autoListen,
           attempt((on) => set("autoListen", on)),
         ),
-      tip(
-        prefs.hears === "ai"
-          ? tr("{service} hears you directly while you talk.", {
-              service: tr(serviceName(prefs.provider)),
-            })
-          : tr(
-              "Speech is turned into text on {computer}. The sound is never saved or sent.",
-              { computer: here() },
-            ),
-      ),
+      hearing(),
     ];
   },
   language() {

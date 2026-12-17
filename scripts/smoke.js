@@ -10,6 +10,7 @@ const {
   app,
   BrowserWindow,
   clipboard,
+  desktopCapturer,
   ipcMain,
   nativeImage,
   safeStorage,
@@ -118,12 +119,19 @@ const logTiming = (...args) => {
 let denyDisplay = false;
 let displayRequests = 0;
 let displayWrapped = false;
+// When set, collects what the app would share and still refuses the request.
+let displayAnswers = null;
 app.whenReady().then(() => {
   const target = session.defaultSession;
   const register = target.setDisplayMediaRequestHandler.bind(target);
   target.setDisplayMediaRequestHandler = (handler) => {
     displayWrapped = true;
     return register((request, callback) => {
+      if (displayAnswers)
+        return handler(request, (answer) => {
+          displayAnswers.push(answer);
+          callback(null);
+        });
       if (!denyDisplay) return handler(request, callback);
       displayRequests++;
       callback({});
@@ -227,6 +235,21 @@ app
           require("node:path").join(process.env.SKY_TEST_IMAGES, page + ".png"),
           (await bar.webContents.capturePage()).toPNG(),
         );
+    }
+    // With ChatGPT, people choose whether it hears them. Other AIs only say so.
+    const choice = row("Turn speech into text");
+    await open("voice");
+    assert.equal(await run(`!!${choice}`), false);
+    for (const hears of ["ai", "here"]) {
+      // In one go, so the real settings can't redraw the page in between.
+      const text = await run(
+        `applyPrefs({ ...prefs, provider: "chatgpt", voice: false }); openSettings("voice"); if (${choice}) throw Error("shown with voice off"); applyPrefs({ ...prefs, hears: "${hears}", voice: true }); openSettings("voice"); { const choice = ${choice}; const text = choice.textContent; choice.click(); text }`,
+      );
+      assert.equal(text.includes("ChatGPT hears you"), hears === "ai");
+      await until(
+        () => saved().localVoice === (hears === "ai"),
+        "the choice to be saved",
+      );
     }
     // On a short display the page scrolls and the window never grows past it.
     const matchDisplay = screen.getDisplayMatching;
@@ -365,6 +388,80 @@ app
       /API key/,
     );
     assert.equal((await prefs()).provider, "gemini");
+    // A test only counts for what was typed when it started.
+    {
+      const originalFetch = global.fetch;
+      const answers = [];
+      const sent = [];
+      global.fetch = (url, init) => {
+        sent.push([init.headers.Authorization, JSON.parse(init.body).model]);
+        return new Promise((resolve) =>
+          answers.push((choice) =>
+            resolve(
+              new Response(JSON.stringify({ choices: [choice] }), {
+                headers: { "Content-Type": "application/json" },
+              }),
+            ),
+          ),
+        );
+      };
+      const says = (content, finish_reason = "stop") => ({
+        message: { role: "assistant", content },
+        finish_reason,
+      });
+      const type = (index, value) =>
+        setup(
+          `{const f=view.querySelectorAll(".field")[${index}];f.value=${JSON.stringify(value)};f.dispatchEvent(new Event("input"))}0`,
+        );
+      const button = () => setup('$("next").textContent');
+      const tag = () => setup('view.querySelector(".tag").textContent');
+      try {
+        await open("switch");
+        await run(row("Your own server") + ".click()");
+        await until(() => setupWindow()?.isVisible(), "setup for a server");
+        await until(() => setup('step === "server"'), "the server screen");
+        await type(0, "https://gateway.example.com/v1");
+        await type(2, "my-vision-model");
+        await type(1, "synthetic-old");
+        await setup('$("next").click()');
+        await until(() => answers.length === 1, "the first test");
+        await type(1, "synthetic-new");
+        answers[0](says("Red, blue"));
+        await wait(150);
+        assert.equal(await button(), "Connect");
+        assert.equal(await tag(), "");
+        // An answer that was cut off is not a pass either.
+        await setup('$("next").click()');
+        await until(() => answers.length === 2, "the second test");
+        answers[1](says(" "));
+        await until(async () => (await tag()) === "Not connected", "a refusal");
+        assert.equal(await button(), "Try again");
+        assert.match(
+          await setup("view.innerText"),
+          /“my-vision-model” didn’t give a usable answer/,
+        );
+        assert.equal((await prefs()).provider, "gemini");
+        await setup('$("next").click()');
+        await until(() => answers.length === 3, "the third test");
+        answers[2](says("Red, blue"));
+        await until(async () => (await button()) === "Continue", "a pass");
+        assert.deepEqual(sent, [
+          ["Bearer synthetic-old", "my-vision-model"],
+          ["Bearer synthetic-new", "my-vision-model"],
+          ["Bearer synthetic-new", "my-vision-model"],
+        ]);
+        // Changing the key afterwards takes the pass away again.
+        await type(1, "synthetic-last");
+        assert.equal(await button(), "Connect");
+        assert.equal(await tag(), "");
+        setupWindow().close();
+        await until(() => !setupWindow(), "setup to close");
+        assert.equal((await prefs()).provider, "gemini");
+      } finally {
+        global.fetch = originalFetch;
+      }
+      console.log("A server connects only with the inputs that were tested");
+    }
     // A custom server's key is bound to its address.
     await assert.rejects(
       run(
@@ -1005,6 +1102,78 @@ app
     await check('voice && stream && context?.state==="running"');
     await run('$("stop").click()');
     await check(idle);
+    // A slow share survives the next request and ends with Stop. Two screens
+    // without names stand in for Windows capturing without DirectX.
+    {
+      const getSources = desktopCapturer.getSources;
+      const screens = [0, 1].map((n) => ({
+        id: `screen:${n}:0`,
+        name: `Screen ${n + 1}`,
+        display_id: n ? String(screen.getPrimaryDisplay().id) : "",
+      }));
+      let found;
+      let asked = 0;
+      desktopCapturer.getSources = () => {
+        asked++;
+        return new Promise((resolve) => (found = resolve));
+      };
+      displayAnswers = [];
+      try {
+        const open = () =>
+          run(
+            'window.shareError = ""; capture().catch((e) => { window.shareError = e.message; }); 0',
+          );
+        await open();
+        await until(() => asked === 1, "the share to open");
+        await send("label Sharing");
+        await waitForLabel("Sharing");
+        found(screens);
+        await until(() => displayAnswers.length === 1, "an answer");
+        assert.deepEqual(displayAnswers, [{ video: screens[1] }]);
+        await check("!opening");
+        // Stop withdraws it.
+        await open();
+        await until(() => asked === 2, "the share to open again");
+        await run('sky.send("stop")');
+        await check("!opening");
+        found(screens);
+        await until(() => displayAnswers.length === 2, "an answer after Stop");
+        assert.equal(displayAnswers[1], null);
+        await check('window.shareError === "Cancelled"');
+        // Two screens that can't be told apart: share neither, say so in plain
+        // words, and let the next request start over.
+        await open();
+        await until(() => asked === 3, "the share to open once more");
+        found([screens[0], { ...screens[0], id: "screen:0:1" }]);
+        await until(() => displayAnswers.length === 3, "a refusal");
+        assert.equal(displayAnswers[2], null);
+        await check(
+          'window.shareError === "Opensky couldn’t see the screen." && !opening',
+        );
+      } finally {
+        desktopCapturer.getSources = getSources;
+        displayAnswers = null;
+      }
+      if (process.platform === "win32") {
+        // Ask this computer which screen is the main one. No picture is taken.
+        const real = await desktopCapturer.getSources({
+          types: ["screen"],
+          thumbnailSize: { width: 0, height: 0 },
+        });
+        const main = require("../app/native").primaryScreen();
+        console.log(
+          "Windows screens:",
+          real.map((s) => [s.id, Boolean(s.display_id)]),
+          "main:",
+          main,
+        );
+        assert(
+          real.some((s) => s.id.startsWith(`screen:${main}:`)),
+          "the main screen's number must match a captured screen",
+        );
+      }
+      console.log("A slow share survives a new request and ends with Stop");
+    }
     // Losing the microphone must also end sharing and leave typing usable.
     await run("beginVoice()");
     await run(`(async () => {

@@ -418,10 +418,12 @@ function capture() {
   if (opening) return opening;
   const v = displayVersion;
   opening = (async () => {
-    const s = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: 24 },
-      audio: false,
-    });
+    const s = await navigator.mediaDevices
+      .getDisplayMedia({ video: { frameRate: 24 }, audio: false })
+      .catch((cause) => {
+        if (v !== displayVersion) throw Error("Cancelled");
+        throw Error("Opensky couldn’t see the screen.", { cause });
+      });
     if (v !== displayVersion) {
       s.getTracks().forEach((t) => t.stop());
       throw Error("Cancelled");
@@ -433,6 +435,10 @@ function capture() {
     video.srcObject = s;
     await video.play();
   })();
+  // The next request starts over instead of repeating an old failure.
+  opening.catch(() => {
+    if (v === displayVersion) releaseDisplay();
+  });
   return opening;
 }
 const frameCanvas = document.createElement("canvas");

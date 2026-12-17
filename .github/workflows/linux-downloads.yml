@@ -1,4 +1,4 @@
-name: Build Linux downloads
+name: Build Linux downloads and Windows servers
 on:
   workflow_dispatch:
 
@@ -43,3 +43,34 @@ jobs:
             dist/*.tar.gz
             dist/*.AppImage
             dist/latest-linux.yml
+  # The Windows app is packaged and signed elsewhere, but its speech and vision
+  # servers can only be compiled on Windows.
+  windows-servers:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node scripts/check-lockfile.js
+      - run: npm ci --ignore-scripts
+      - run: npm run servers
+      - name: Transcribe a recording and load the vision server
+        shell: bash
+        run: |
+          npm run test:whisper -- vendor/whisper/win-x64
+          npm run test:llama -- vendor/llama/win-x64
+      - name: List the checksums
+        shell: bash
+        run: sha256sum vendor/whisper/win-x64/* vendor/llama/win-x64/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-servers
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            vendor/whisper/win-x64
+            vendor/llama/win-x64

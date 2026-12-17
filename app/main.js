@@ -105,6 +105,7 @@ const {
 } = require("./controls/review");
 const { paste } = require("./paste");
 const { portalDisplay, portalSource } = require("./gnome");
+const { createShare, primarySource } = require("./share");
 const { Login, LOGIN_FLAG } = require("./login");
 const {
   pointerMode,
@@ -749,10 +750,12 @@ handle("forgetKey", () => {
   refreshSettings();
   return settings();
 });
-handle("inspectServer", (address, key) =>
+handle("inspectServer", (address, key, name) =>
   inspectServer(
     address,
     typeof key === "string" && key ? key.trim() : readSavedServerKey(address),
+    fetch,
+    name,
   ).catch((error) => {
     throw error.text ? Error(tr(error.text, error.values)) : error;
   }),
@@ -994,6 +997,19 @@ function clearOverlay() {
     overlay.webContents.send("clear");
   }
 }
+const sharing = createShare(async () => {
+  const selected = driver.gnome && driver.portal.bounds;
+  if (driver.gnome && !selected) return null;
+  const sources = await desktopCapturer.getSources({
+    types: ["screen"],
+    thumbnailSize: { width: 0, height: 0 },
+  });
+  if (!driver.gnome)
+    return primarySource(sources, primary().id, driver.primaryScreen);
+  return selected === driver.portal.bounds
+    ? portalSource(sources, screen.getAllDisplays(), selected)
+    : null;
+});
 function cancel() {
   // Whisper interrupts at speech onset, before we know the next command.
   releaseHeldInputs();
@@ -1010,6 +1026,7 @@ function stop(message = "") {
   clearTimeout(idleTimer);
   clearTimeout(escapeTimer);
   cancel();
+  sharing.end();
   live?.close();
   live = null;
   // Ends GNOME's screen sharing. Only a new command or voice session opens it.
@@ -2153,34 +2170,11 @@ else
     useConnectorFolder(path.join(app.getPath("userData"), "connector"));
     // Voice works with every model here. Keep the choice of anyone who made one.
     if (whisper) config = { localVoice: true, ...config };
-    session.defaultSession.setDisplayMediaRequestHandler(
-      async (req, callback) => {
-        if (waylandOnly || req.frame !== bar.webContents.mainFrame)
-          return callback({});
-        const token = epoch;
-        const selected = driver.gnome && driver.portal.bounds;
-        if (driver.gnome && !selected) return callback({});
-        try {
-          const sources = await desktopCapturer.getSources({
-            types: ["screen"],
-            thumbnailSize: { width: 0, height: 0 },
-          });
-          if (token !== epoch) return callback({});
-          if (driver.gnome) {
-            const source =
-              selected === driver.portal.bounds &&
-              portalSource(sources, screen.getAllDisplays(), selected);
-            return callback(source ? { video: source } : {});
-          }
-          const video =
-            sources.find((s) => s.display_id === String(primary().id)) ||
-            (sources.length === 1 ? sources[0] : null);
-          callback(video ? { video } : {});
-        } catch {
-          callback({});
-        }
-      },
-    );
+    session.defaultSession.setDisplayMediaRequestHandler((req, callback) => {
+      if (waylandOnly || req.frame !== bar.webContents.mainFrame)
+        return callback(null);
+      sharing.answer(callback);
+    });
     // GNOME forgets skipTaskbar when a window hides, then announces that it
     // “is ready” each time it returns. A toolbar never gets that notification.
     const type = driver.gnome ? { type: "toolbar" } : {};
