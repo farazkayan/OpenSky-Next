@@ -159,7 +159,11 @@ test("1. full-screen screenshot capture schema, normalization, guard, and runner
     ),
   );
   assert.ok(tool.description.includes("native accessibility bounds"));
-  assert.ok(tool.parameters.properties.steps.items.properties.action.enum.includes("circle"));
+  assert.ok(
+    tool.parameters.properties.steps.items.properties.action.enum.includes(
+      "circle",
+    ),
+  );
   assert.equal(normalizeStep({ action: "point", text: "Save" }).text, "Save");
   assert.throws(() => validate([{ action: "point" }]), /Invalid text/);
 
@@ -202,7 +206,13 @@ test("2. region screenshot capture supports flat and nested region formats with 
     region: { x: 900, y: 920, width: 200, height: 150 },
   });
   assert.deepEqual(
-    { action: circle.action, x: circle.x, y: circle.y, w: circle.w, h: circle.h },
+    {
+      action: circle.action,
+      x: circle.x,
+      y: circle.y,
+      w: circle.w,
+      h: circle.h,
+    },
     { action: "circle", x: 900, y: 920, w: 100, h: 80 },
   );
   validate([circle]);
@@ -215,7 +225,12 @@ test("2. region screenshot capture supports flat and nested region formats with 
     y2: 100,
   });
   assert.deepEqual(
-    { x: reverseBox.x, y: reverseBox.y, w: reverseBox.w, h: reverseBox.h },
+    {
+      x: reverseBox.x,
+      y: reverseBox.y,
+      w: reverseBox.w,
+      h: reverseBox.h,
+    },
     { x: 200, y: 100, w: 300, h: 350 },
   );
   validate([reverseBox]);
