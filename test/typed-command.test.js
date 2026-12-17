@@ -33,7 +33,7 @@ function loadCommand(t, Client, driver = {}, cursor) {
     globalShortcut: { isRegistered: () => true, unregister() {} },
     screen: { getCursorScreenPoint: cursor },
   });
-  stub("../app/updates", { Updates: class {} });
+  stub("../app/updates", { Updates: class { schedule() {} } });
   stub("../app/native", driver);
   stub("../app/linux", { linux: () => driver });
   stub("../app/controls/platform", { platformAccess: () => ({ close() {} }) });
