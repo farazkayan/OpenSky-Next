@@ -264,7 +264,7 @@ const tool = {
   type: "function",
   name: "desktop",
   description:
-    "Perform ordered desktop actions, including screenshots, smooth drags, marks and mouse/key holds. Positions use 0–1000 coordinates on the current screenshot (origin top left). For a named button or control, prefer point with its exact visible name: Opensky anchors it to native accessibility bounds instead of estimating coordinates. Use label, box and line for visual targets without an accessible control.",
+    "Perform ordered desktop actions, including screenshots, smooth drags, marks and mouse/key holds. Positions and dimensions always use 0–1000 coordinates across the entire shared display, even after a region screenshot (origin top left). For a named button or control, prefer point with its exact visible name: Opensky anchors it to native accessibility bounds instead of estimating coordinates. Use label, box and line for visual targets without an accessible control.",
   parameters: {
     type: "object",
     required: ["steps"],
