@@ -75,6 +75,7 @@ sky.on("mark", (s) => {
   const w = ((s.w || 0) * innerWidth) / 1000;
   const h = ((s.h || 0) * innerHeight) / 1000;
   if (s.action === "line") drawLine(el, x, y, w, h);
+  else if (s.action === "circle") place(el, x, y, w, h);
   else drawBox(el, x, y, w, h);
   if (s.text) placeCaption(el, s.text);
 });

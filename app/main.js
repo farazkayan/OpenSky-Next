@@ -1315,6 +1315,7 @@ function doing({ action, text }) {
       scroll: "Scrolling…",
       screenshot: "Capturing…",
       copy_region: "Capturing…",
+      circle: "Marking…",
       record: "Recording…",
     }[action] || "Working…",
   );
@@ -1344,6 +1345,7 @@ async function act(steps, localOnly = false) {
         "point",
         "line",
         "box",
+        "circle",
         "wait",
         "screenshot",
       ].includes(s.action),
@@ -1442,6 +1444,7 @@ async function execute(steps, localOnly, resolveStep) {
           "point",
           "line",
           "box",
+          "circle",
           "open",
           "record",
           "screenshot",
@@ -1455,6 +1458,7 @@ async function execute(steps, localOnly, resolveStep) {
           "point",
           "line",
           "box",
+          "circle",
           "screenshot",
           "wait",
           "record",
@@ -1521,7 +1525,7 @@ async function execute(steps, localOnly, resolveStep) {
           .join(" ");
         continue;
       }
-      if (["label", "box", "line"].includes(a)) {
+      if (["label", "box", "circle", "line"].includes(a)) {
         mark(s);
         continue;
       }

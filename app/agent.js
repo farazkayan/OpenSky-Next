@@ -98,7 +98,7 @@ function classifyRecoverable(
       kind: "validation",
       key: "validation:region",
       message:
-        "No actions from that batch ran. Error: Invalid region. w and h must be > 0 with x + w <= 1000 and y + h <= 1000.",
+        "No actions from that batch ran. Error: Invalid region. For box, circle, line and screenshot regions, provide x/y plus positive w/h (width/height), not the opposite corner. Coordinates use the full-display 0–1000 grid; regions are clipped to the display edges.",
     };
   }
   if (message === "Invalid scroll amount") {

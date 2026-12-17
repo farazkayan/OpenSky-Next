@@ -67,12 +67,18 @@
   stroke-linejoin: round;
   stroke-width: 8;
 }
-.box {
+.box,
+.circle {
   border: 2.5px solid var(--color-accent);
-  border-radius: var(--radius-control);
   box-shadow:
     0 0 0 1.5px var(--color-primary),
     0 4px 14px var(--color-shadow);
+}
+.box {
+  border-radius: var(--radius-control);
+}
+.circle {
+  border-radius: 50%;
 }
 /* A level line is thinner than its stroke. */
 .line svg {
