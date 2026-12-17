@@ -1487,6 +1487,12 @@ const simplifiedChinese = {
 };
 
 const traditionalChinese = {
+  "Some held keys or mouse buttons could not be released. Check your input devices before continuing.":
+    "有些按鍵或滑鼠按鈕未能釋放。繼續之前，請檢查你的輸入裝置。",
+  "Could not safely release all held desktop inputs. Check your input devices.":
+    "無法安全釋放所有仍按下的桌面輸入。請檢查你的輸入裝置。",
+  "Some held keys or mouse buttons could not be released. Check your input devices.":
+    "有些按鍵或滑鼠按鈕未能釋放。請檢查你的輸入裝置。",
   "Opensky did the first part, but can’t tell if it’s finished. Check the screen, then ask for the next step.":
     "Opensky 已完成第一部分，但無法確定是否已全部完成。請查看螢幕，然後提出下一步。",
   "Your voice and screen go to {service} until you stop. This can cost money.":
