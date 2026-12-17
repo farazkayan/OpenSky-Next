@@ -2196,7 +2196,13 @@ if (relaunch) {
     execPath: process.env.APPIMAGE || process.execPath,
     args: [...process.argv.slice(1), "--ozone-platform=x11"],
   });
-  app.exit();
+  // app.exit() bypasses Electron's normal quit events, so explicitly wait
+  // for held-input cleanup before replacing this process.
+  void cleanup()
+    .catch((error) => {
+      console.error("Application cleanup before relaunch failed:", error);
+    })
+    .finally(() => app.exit());
 } else if (
   !app.requestSingleInstanceLock({ waylandOnly }) ||
   process.argv.includes("--stop")
