@@ -1330,7 +1330,14 @@ async function act(steps, localOnly = false) {
   validate(steps);
   if (
     !steps.every((s) =>
-      ["label", "point", "line", "box", "wait", "screenshot"].includes(s.action),
+      [
+        "label",
+        "point",
+        "line",
+        "box",
+        "wait",
+        "screenshot",
+      ].includes(s.action),
     )
   )
     acted = true;
@@ -1420,7 +1427,17 @@ async function execute(steps, localOnly, resolveStep) {
         a === "mouse_up";
       const isMove = a === "move" || a === "mouse_move";
       let observed;
-      if (!["label", "point", "line", "box", "open", "record", "screenshot"].includes(a))
+      if (
+        ![
+          "label",
+          "point",
+          "line",
+          "box",
+          "open",
+          "record",
+          "screenshot",
+        ].includes(a)
+      )
         observed = await check();
       status(doing(s));
       if (
