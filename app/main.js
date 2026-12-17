@@ -1214,12 +1214,23 @@ async function media(kind, arg) {
 }
 function showAgentCursor(point, pressed = false) {
   if (!overlay || overlay.isDestroyed()) return;
-  const bounds = shared().bounds;
+  let bounds;
+  try {
+    bounds = shared().bounds;
+  } catch {
+    return;
+  }
   if (!overlay.isVisible()) overlay.setBounds(bounds);
   overlay.showInactive();
   agentCursorState = {
-    x: Math.max(0, Math.min(1000, ((point.x - bounds.x) * 1000) / bounds.width)),
-    y: Math.max(0, Math.min(1000, ((point.y - bounds.y) * 1000) / bounds.height)),
+    x: Math.max(
+      0,
+      Math.min(1000, ((point.x - bounds.x) * 1000) / bounds.width),
+    ),
+    y: Math.max(
+      0,
+      Math.min(1000, ((point.y - bounds.y) * 1000) / bounds.height),
+    ),
     pressed: !!pressed,
   };
   overlay.webContents.send("cursor", agentCursorState);
@@ -1412,7 +1423,18 @@ async function execute(steps, localOnly, resolveStep) {
       if (!["label", "point", "line", "box", "open", "record", "screenshot"].includes(a))
         observed = await check();
       status(doing(s));
-      if (!["label", "point", "line", "box", "screenshot", "wait", "record", "copy_region"].includes(a))
+      if (
+        ![
+          "label",
+          "point",
+          "line",
+          "box",
+          "screenshot",
+          "wait",
+          "record",
+          "copy_region",
+        ].includes(a)
+      )
         showAgentCursor(last);
       // Approval may move the pointer. Preserve the original destination for
       // model clicks that omitted a position. Explicit built-in commands keep
@@ -1468,7 +1490,9 @@ async function execute(steps, localOnly, resolveStep) {
           shown
             ? `Pointed to the “${s.text}” control using its native bounds.`
             : `Could not find one unambiguous accessible control named “${s.text}”. Use a screenshot and label coordinates for this target.`,
-        ].filter(Boolean).join(" ");
+        ]
+          .filter(Boolean)
+          .join(" ");
         continue;
       }
       if (["label", "box", "line"].includes(a)) {
