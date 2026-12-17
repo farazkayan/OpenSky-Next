@@ -129,6 +129,32 @@ class InputState {
   constructor() {
     this.buttons = [];
     this.keys = [];
+    this.order = [];
+    this.queue = Promise.resolve();
+    this.releasePromise = null;
+  }
+
+  _enqueue(operation) {
+    const pending = this.queue.then(operation);
+    this.queue = pending.catch(() => {});
+    return pending;
+  }
+
+  _track(kind, value) {
+    const list = kind === "key" ? this.keys : this.buttons;
+    if (list.includes(value)) return;
+    list.push(value);
+    this.order.push({ kind, value });
+  }
+
+  _untrack(kind, value) {
+    const list = kind === "key" ? this.keys : this.buttons;
+    const index = list.indexOf(value);
+    if (index >= 0) list.splice(index, 1);
+    const orderIndex = this.order.findIndex(
+      (item) => item.kind === kind && item.value === value,
+    );
+    if (orderIndex >= 0) this.order.splice(orderIndex, 1);
   }
 
   hasHeldInputs() {
@@ -157,69 +183,89 @@ class InputState {
     return ignored.size ? ignored : null;
   }
 
-  async pressMouse(driver, point, button = "left") {
-    if (typeof driver?.mouseDown !== "function")
-      throw Error("Mouse hold is not supported by this desktop driver.");
-    if (this.buttons.includes(button)) return;
-    await driver.mouseDown(point, button);
-    if (!this.buttons.includes(button)) this.buttons.push(button);
+  pressMouse(driver, point, button = "left") {
+    return this._enqueue(async () => {
+      if (typeof driver?.mouseDown !== "function")
+        throw Error("Mouse hold is not supported by this desktop driver.");
+      if (this.buttons.includes(button)) return;
+      // Track before dispatch so cancellation can queue cleanup while the
+      // native down call is still completing. A redundant up is safer than a stuck hold.
+      this._track("button", button);
+      await driver.mouseDown(point, button);
+    });
   }
 
-  async releaseMouse(driver, point, button = "left") {
-    if (typeof driver?.mouseUp !== "function")
-      throw Error("Mouse release is not supported by this desktop driver.");
-    const index = this.buttons.indexOf(button);
-    if (index >= 0) this.buttons.splice(index, 1);
-    await driver.mouseUp(point, button);
+  releaseMouse(driver, point, button = "left") {
+    return this._enqueue(async () => {
+      if (typeof driver?.mouseUp !== "function")
+        throw Error("Mouse release is not supported by this desktop driver.");
+      // Keep it tracked until the OS confirms the release.
+      await driver.mouseUp(point, button);
+      this._untrack("button", button);
+    });
   }
 
-  async pressKey(driver, rawKey) {
-    if (typeof driver?.keyDown !== "function")
-      throw Error("Key hold is not supported by this desktop driver.");
-    const key = normalizeShortcut(rawKey);
-    if (this.keys.includes(key)) return;
-    await driver.keyDown(key);
-    if (!this.keys.includes(key)) this.keys.push(key);
+  pressKey(driver, rawKey) {
+    return this._enqueue(async () => {
+      if (typeof driver?.keyDown !== "function")
+        throw Error("Key hold is not supported by this desktop driver.");
+      const key = normalizeShortcut(rawKey);
+      if (this.keys.includes(key)) return;
+      this._track("key", key);
+      await driver.keyDown(key);
+    });
   }
 
-  async releaseKey(driver, rawKey) {
-    if (typeof driver?.keyUp !== "function")
-      throw Error("Key release is not supported by this desktop driver.");
-    const key = normalizeShortcut(rawKey);
-    const index = this.keys.indexOf(key);
-    if (index >= 0) this.keys.splice(index, 1);
-    await driver.keyUp(key);
+  releaseKey(driver, rawKey) {
+    return this._enqueue(async () => {
+      if (typeof driver?.keyUp !== "function")
+        throw Error("Key release is not supported by this desktop driver.");
+      const key = normalizeShortcut(rawKey);
+      await driver.keyUp(key);
+      this._untrack("key", key);
+    });
   }
 
-  // Release every held keyboard key and mouse button in reverse press order.
-  // Never throws so cleanup always completes across all held inputs.
-  async releaseAll(driver, point) {
-    const keys = this.keys.splice(0).reverse();
-    const buttons = this.buttons.splice(0).reverse();
-    const releasedKeys = [];
-    const releasedButtons = [];
-    const errors = [];
-    for (const key of keys) {
-      try {
-        if (typeof driver?.keyUp === "function") await driver.keyUp(key);
-        releasedKeys.push(key);
-      } catch (error) {
-        errors.push(error);
+  // Serialize cleanup with input operations, release in true reverse press
+  // order, and retain inputs whose native release failed for a later retry.
+  releaseAll(driver, point) {
+    if (this.releasePromise) return this.releasePromise;
+    const operation = this._enqueue(async () => {
+      const releasedKeys = [];
+      const releasedButtons = [];
+      const errors = [];
+      for (const item of [...this.order].reverse()) {
+        const { kind, value } = item;
+        const list = kind === "key" ? this.keys : this.buttons;
+        if (!list.includes(value)) continue;
+        try {
+          if (kind === "key") {
+            if (typeof driver?.keyUp !== "function")
+              throw Error("Key release is not supported by this desktop driver.");
+            await driver.keyUp(value);
+            this._untrack("key", value);
+            releasedKeys.push(value);
+          } else {
+            if (typeof driver?.mouseUp !== "function")
+              throw Error("Mouse release is not supported by this desktop driver.");
+            await driver.mouseUp(point, value);
+            this._untrack("button", value);
+            releasedButtons.push(value);
+          }
+        } catch (error) {
+          errors.push(error);
+        }
       }
-    }
-    for (const button of buttons) {
-      try {
-        if (typeof driver?.mouseUp === "function")
-          await driver.mouseUp(point, button);
-        releasedButtons.push(button);
-      } catch (error) {
-        errors.push(error);
-      }
-    }
-    return { releasedKeys, releasedButtons, errors };
+      return { releasedKeys, releasedButtons, errors };
+    });
+    let pending;
+    pending = operation.finally(() => {
+      if (this.releasePromise === pending) this.releasePromise = null;
+    });
+    this.releasePromise = pending;
+    return pending;
   }
 }
-
 module.exports = {
   InputState,
   buildDragPath,
