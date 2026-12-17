@@ -123,9 +123,50 @@ const {
 const { createToolResult } = require("./agent");
 const inputState = new InputState();
 let lastPointer;
+let releaseTask;
+let driverCloseTask;
 function releaseHeldInputs() {
-  if (inputState.hasHeldInputs())
-    inputState.releaseAll(driver, lastPointer).catch(() => {});
+  if (releaseTask) return releaseTask;
+  if (!inputState.hasHeldInputs())
+    return Promise.resolve({
+      releasedKeys: [],
+      releasedButtons: [],
+      errors: [],
+    });
+
+  releaseTask = (async () => {
+    let result = await inputState.releaseAll(driver, lastPointer);
+    if (result.errors.length && inputState.hasHeldInputs()) {
+      // Retry once while the native driver is still alive. InputState retains
+      // any failed release so this second attempt can address the same inputs.
+      const retry = await inputState.releaseAll(driver, lastPointer);
+      result = {
+        releasedKeys: [...result.releasedKeys, ...retry.releasedKeys],
+        releasedButtons: [...result.releasedButtons, ...retry.releasedButtons],
+        errors: inputState.hasHeldInputs() ? retry.errors : [],
+      };
+    }
+    if (result.errors.length)
+      console.error("Some held desktop inputs could not be released:", result.errors);
+    return result;
+  })().finally(() => {
+    releaseTask = null;
+  });
+  return releaseTask;
+}
+
+function closeDriverAfterRelease() {
+  if (driverCloseTask) return driverCloseTask;
+  driverCloseTask = (async () => {
+    const result = await releaseHeldInputs();
+    // Do not tear down native/portal resources before key-up and mouse-up
+    // events have completed (or their retry has been attempted).
+    await driver.close?.();
+    return result;
+  })().finally(() => {
+    driverCloseTask = null;
+  });
+  return driverCloseTask;
 }
 const { language, translate } = require("./i18n");
 let locale = "en";
@@ -1020,7 +1061,7 @@ function cancel() {
   if (!numbers.active) clearOverlay();
 }
 function stop(message = "") {
-  releaseHeldInputs();
+  const closing = closeDriverAfterRelease();
   numbers.clear();
   shortcuts.reset();
   clearTimeout(idleTimer);
@@ -1029,8 +1070,20 @@ function stop(message = "") {
   sharing.end();
   live?.close();
   live = null;
-  // Ends GNOME's screen sharing. Only a new command or voice session opens it.
-  driver.close?.();
+  // The driver is closed only after every held input has been released.
+  void closing
+    .then((result) => {
+      if (result.errors.length)
+        problem(
+          tr("Some held keys or mouse buttons could not be released. Check your input devices before continuing."),
+        );
+    })
+    .catch((error) => {
+      console.error("Could not complete desktop input cleanup:", error);
+      problem(
+        tr("Could not safely release all held desktop inputs. Check your input devices."),
+      );
+    });
   // Release the OCR pool with the session; a new one is built on demand.
   closeLabelWorker();
   voice = busy = false;
@@ -1045,8 +1098,15 @@ function listeningTip() {
     ? tr("Opensky · Sharing screen and microphone")
     : tr("Opensky · Listening");
 }
-function finish(message, kind = "done") {
-  releaseHeldInputs();
+async function finish(message, kind = "done") {
+  const released = await releaseHeldInputs();
+  if (released.errors.length) {
+    message =
+      message +
+      " " +
+      tr("Some held keys or mouse buttons could not be released. Check your input devices.");
+    kind = "paused";
+  }
   guard.reset(numbers.active);
   visibility?.restore();
   presence?.setToolTip(voice ? listeningTip() : "Opensky");
@@ -2101,8 +2161,10 @@ function windowFor(file, options) {
   win.loadFile(path.join(__dirname, file + ".html"));
   return win;
 }
+let cleanupTask;
 function cleanup() {
-  releaseHeldInputs();
+  if (cleanupTask) return cleanupTask;
+  const closing = closeDriverAfterRelease();
   numbers.clear();
   guard.reset();
   epoch++;
@@ -2113,7 +2175,6 @@ function cleanup() {
   clearTimeout(escapeTimer);
   clearTimeout(clearMarks);
   updates.schedule(false);
-  driver.close?.();
   closeLabelWorker();
   live?.close();
   live = null;
@@ -2122,6 +2183,12 @@ function cleanup() {
   whisper?.close();
   onDevice?.close();
   setup?.close();
+  cleanupTask = closing.then((result) => {
+    if (result.errors.length)
+      console.error("Desktop inputs remained held during application cleanup:", result.errors);
+    return result;
+  });
+  return cleanupTask;
 }
 if (relaunch) {
   app.relaunch({
@@ -2129,7 +2196,13 @@ if (relaunch) {
     execPath: process.env.APPIMAGE || process.execPath,
     args: [...process.argv.slice(1), "--ozone-platform=x11"],
   });
-  app.exit();
+  // app.exit() bypasses Electron's normal quit events, so explicitly wait
+  // for held-input cleanup before replacing this process.
+  void cleanup()
+    .catch((error) => {
+      console.error("Application cleanup before relaunch failed:", error);
+    })
+    .finally(() => app.exit());
 } else if (
   !app.requestSingleInstanceLock({ waylandOnly }) ||
   process.argv.includes("--stop")
@@ -2275,12 +2348,23 @@ else
         return choose("settings");
       visibility.showOnReady(show, voice);
     });
-    bar.on("closed", () => {
-      cleanup();
+    bar.on("closed", () => app.quit());
+  });
+
+let quitAfterCleanup = false;
+app.on("before-quit", (event) => {
+  if (quitAfterCleanup) return;
+  event.preventDefault();
+  if (cleanupTask) return;
+  void cleanup()
+    .catch((error) => {
+      console.error("Application cleanup failed:", error);
+    })
+    .finally(() => {
+      quitAfterCleanup = true;
       app.quit();
     });
-  });
+});
 app.on("will-quit", () => {
-  cleanup();
   globalShortcut.unregisterAll();
 });

@@ -889,11 +889,13 @@ test("8. cancellation mid-drag immediately stops movement and guarantees mouseUp
 test("9. emergency stop releaseAll releases every held key and mouse button in reverse order even on partial failure", async () => {
   const state = new InputState();
   const order = [];
+  let failRightRelease = true;
   const driver = {
     mouseDown: async (_p, b) => order.push("down:" + b),
     mouseUp: async (_p, b) => {
       order.push("up:" + b);
-      if (b === "right") throw Error("transient release error");
+      if (b === "right" && failRightRelease)
+        throw Error("transient release error");
     },
     keyDown: async (k) => order.push("kdown:" + k),
     keyUp: async (k) => order.push("kup:" + k),
@@ -906,17 +908,57 @@ test("9. emergency stop releaseAll releases every held key and mouse button in r
   assert.equal(state.hasHeldInputs(), true);
 
   const summary = await state.releaseAll(driver, { x: 20, y: 20 });
-  assert.equal(state.hasHeldInputs(), false);
+  assert.equal(state.hasHeldInputs(), true);
+  assert.deepEqual(state.heldKeyboardKeys(), []);
+  assert.deepEqual(state.heldMouseButtons(), ["right"]);
   assert.deepEqual(summary.releasedKeys, ["shift", "ctrl"]);
   assert.deepEqual(summary.releasedButtons, ["left"]);
   assert.equal(summary.errors.length, 1);
-  // Reverse order: shift -> ctrl -> right (threw) -> left (still released!)
+  // Release follows the true reverse order in which inputs were pressed.
   assert.deepEqual(order.slice(4), [
-    "kup:shift",
-    "kup:ctrl",
     "up:right",
     "up:left",
+    "kup:shift",
+    "kup:ctrl",
   ]);
+
+  // A later cleanup retries the failed release instead of forgetting it.
+  failRightRelease = false;
+  const retry = await state.releaseAll(driver, { x: 20, y: 20 });
+  assert.equal(state.hasHeldInputs(), false);
+  assert.deepEqual(retry.releasedButtons, ["right"]);
+  assert.equal(retry.errors.length, 0);
+  assert.equal(order.at(-1), "up:right");
+});
+
+test("9b. releaseAll serializes pending presses and deduplicates concurrent cleanup", async () => {
+  const state = new InputState();
+  const events = [];
+  let markDownStarted;
+  let finishDown;
+  const downStarted = new Promise((resolve) => (markDownStarted = resolve));
+  const downGate = new Promise((resolve) => (finishDown = resolve));
+  const driver = {
+    mouseDown: async () => {
+      markDownStarted();
+      await downGate;
+      events.push("down");
+    },
+    mouseUp: async () => events.push("up"),
+  };
+
+  const pressing = state.pressMouse(driver, { x: 5, y: 5 }, "left");
+  await downStarted;
+  assert.deepEqual(state.heldMouseButtons(), ["left"]);
+
+  const firstCleanup = state.releaseAll(driver, { x: 5, y: 5 });
+  const secondCleanup = state.releaseAll(driver, { x: 5, y: 5 });
+  assert.strictEqual(firstCleanup, secondCleanup);
+
+  finishDown();
+  await Promise.all([pressing, firstCleanup]);
+  assert.deepEqual(events, ["down", "up"]);
+  assert.equal(state.hasHeldInputs(), false);
 });
 
 // 10. Automatic release after exceptions inside held-input sequence
