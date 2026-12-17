@@ -249,6 +249,8 @@ let bar,
   escapeTimer,
   idleTimer,
   clearMarks,
+  agentCursorState,
+  overlayMarks = false,
   stopActiveWatch;
 // A custom port means someone runs their own speech server.
 let whisper = null;
@@ -1033,9 +1035,11 @@ function watchEscape() {
 }
 function clearOverlay() {
   clearTimeout(clearMarks);
+  clearMarks = null;
+  overlayMarks = false;
   if (overlay && !overlay.isDestroyed()) {
-    overlay.hide();
     overlay.webContents.send("clear");
+    if (!agentCursorState) overlay.hide();
   }
 }
 const sharing = createShare(async () => {
@@ -1058,6 +1062,7 @@ function cancel() {
   disarm();
   epoch++;
   ui("cancel");
+  hideAgentCursor();
   if (!numbers.active) clearOverlay();
 }
 function stop(message = "") {
@@ -1100,6 +1105,7 @@ function listeningTip() {
 }
 async function finish(message, kind = "done") {
   const released = await releaseHeldInputs();
+  hideAgentCursor();
   if (released.errors.length) {
     message =
       message +
@@ -1206,13 +1212,38 @@ async function media(kind, arg) {
     ui("media", { id, kind, arg, fresh: driver.gnome && kind === "record" });
   });
 }
+function showAgentCursor(point, pressed = false) {
+  if (!overlay || overlay.isDestroyed()) return;
+  const bounds = shared().bounds;
+  if (!overlay.isVisible()) overlay.setBounds(bounds);
+  overlay.showInactive();
+  agentCursorState = {
+    x: Math.max(0, Math.min(1000, ((point.x - bounds.x) * 1000) / bounds.width)),
+    y: Math.max(0, Math.min(1000, ((point.y - bounds.y) * 1000) / bounds.height)),
+    pressed: !!pressed,
+  };
+  overlay.webContents.send("cursor", agentCursorState);
+}
+function hideAgentCursor() {
+  agentCursorState = null;
+  if (!overlay || overlay.isDestroyed()) return;
+  overlay.webContents.send("cursor-hide");
+  if (!overlayMarks) overlay.hide();
+}
 function mark(s) {
   if (!overlay || overlay.isDestroyed()) return;
   if (!overlay.isVisible()) overlay.setBounds(shared().bounds);
   overlay.showInactive();
+  overlayMarks = true;
   overlay.webContents.send("mark", s);
   clearTimeout(clearMarks);
-  if (s.action !== "numbers") clearMarks = setTimeout(clearOverlay, 7000);
+  if (s.action !== "numbers")
+    clearMarks = setTimeout(() => {
+      overlayMarks = false;
+      if (!overlay || overlay.isDestroyed()) return;
+      overlay.webContents.send("clear");
+      if (!agentCursorState) overlay.hide();
+    }, 7000);
 }
 async function openProgram(name) {
   if (folders.includes(name)) {
@@ -1288,7 +1319,7 @@ async function act(steps, localOnly = false) {
   validate(steps);
   if (
     !steps.every((s) =>
-      ["label", "line", "box", "wait", "screenshot"].includes(s.action),
+      ["label", "point", "line", "box", "wait", "screenshot"].includes(s.action),
     )
   )
     acted = true;
@@ -1377,9 +1408,11 @@ async function execute(steps, localOnly, resolveStep) {
         a === "mouse_up";
       const isMove = a === "move" || a === "mouse_move";
       let observed;
-      if (!["label", "line", "box", "open", "record", "screenshot"].includes(a))
+      if (!["label", "point", "line", "box", "open", "record", "screenshot"].includes(a))
         observed = await check();
       status(doing(s));
+      if (!["label", "point", "line", "box", "screenshot", "wait", "record", "copy_region"].includes(a))
+        showAgentCursor(last);
       // Approval may move the pointer. Preserve the original destination for
       // model clicks that omitted a position. Explicit built-in commands keep
       // their existing behavior, including the local scroll shortcut.
@@ -1425,6 +1458,16 @@ async function execute(steps, localOnly, resolveStep) {
       if (before.pressed) {
         await delay(55);
         await verify();
+        continue;
+      }
+      if (a === "point") {
+        const shown = await guard.point("point to " + s.text, config.language);
+        result = [
+          result,
+          shown
+            ? `Pointed to the “${s.text}” control using its native bounds.`
+            : `Could not find one unambiguous accessible control named “${s.text}”. Use a screenshot and label coordinates for this target.`,
+        ].filter(Boolean).join(" ");
         continue;
       }
       if (["label", "box", "line"].includes(a)) {
@@ -1954,7 +1997,8 @@ function runWorkflow(input, voice, failed) {
       // The bar can retain focus on Windows when no other window is open.
       // Pure labels use the same validated path as a direct overlay command.
       // Even one non-label step requires takeover checks from the start.
-      if (steps.every((step) => step.action === "label")) return act(steps);
+      if (steps.every((step) => ["label", "point"].includes(step.action)))
+        return act(steps);
       return runBatch(steps, false, resolveStep);
     },
   }).catch((error) => {
@@ -2169,6 +2213,7 @@ function cleanup() {
   guard.reset();
   epoch++;
   disarm();
+  hideAgentCursor();
   stopActiveWatch?.();
   stopActiveWatch = null;
   clearTimeout(idleTimer);
@@ -2255,6 +2300,12 @@ else
       focusable: false,
       ...type,
       ...primary().bounds,
+    });
+    overlay.webContents.on("did-finish-load", () => {
+      if (agentCursorState && !overlay.isDestroyed()) {
+        overlay.showInactive();
+        overlay.webContents.send("cursor", agentCursorState);
+      }
     });
     overlay.setIgnoreMouseEvents(true);
     bar = windowFor("bar", {
