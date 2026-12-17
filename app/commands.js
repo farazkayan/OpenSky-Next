@@ -248,6 +248,7 @@ const actions = [
   "label",
   "point",
   "box",
+  "circle",
   "line",
   "copy_region",
   "record",
@@ -264,7 +265,7 @@ const tool = {
   type: "function",
   name: "desktop",
   description:
-    "Perform ordered desktop actions, including screenshots, smooth drags, marks and mouse/key holds. Positions and dimensions always use 0–1000 coordinates across the entire shared display, even after a region screenshot (origin top left). For a named button or control, prefer point with its exact visible name: Opensky anchors it to native accessibility bounds instead of estimating coordinates. Use label, box and line for visual targets without an accessible control.",
+    "Perform ordered desktop actions, including screenshots, smooth drags, marks and mouse/key holds. Positions and dimensions use a 0–1000 grid across the entire shared display (origin top left), including after a cropped screenshot. For rectangles, circles/ovals, lines and screenshots, x/y are the top-left corner and w/h are positive width/height, not the bottom-right coordinate. A region may be supplied flat or in region: {x,y,w,h}; regions are clipped to the screen edges. Use circle to draw an oval outline, box for a rectangle, line for a line and label for a pointer label. For a named button or control, prefer point with its exact visible name: Opensky anchors it to native accessibility bounds instead of estimating coordinates.",
   parameters: {
     type: "object",
     required: ["steps"],
@@ -277,10 +278,19 @@ const tool = {
           required: ["action", "effect"],
           properties: {
             action: { type: "string", enum: actions },
-            x: number,
-            y: number,
-            w: number,
-            h: number,
+            x: { ...number, description: "Left coordinate from 0 to 1000 on the full display." },
+            y: { ...number, description: "Top coordinate from 0 to 1000 on the full display." },
+            w: { ...number, description: "Positive width in the same 0–1000 display grid, measured from x." },
+            h: { ...number, description: "Positive height in the same 0–1000 display grid, measured from y." },
+            width: number,
+            height: number,
+            x2: number,
+            y2: number,
+            region: {
+              type: "object",
+              description: "Optional rectangle geometry. Supports x, y, w, h or x, y, width, height; x2 and y2 may specify the opposite corner.",
+              properties: { x: number, y: number, w: number, h: number, width: number, height: number, x2: number, y2: number },
+            },
             to_x: number,
             to_y: number,
             from: pointSchema,
@@ -393,18 +403,21 @@ function normalizeStep(step) {
     step.effect = step.effect.trim().toLowerCase();
   if (typeof step.button === "string")
     step.button = step.button.trim().toLowerCase();
-  if (
-    step.action === "screenshot" &&
-    step.region &&
-    typeof step.region === "object"
-  ) {
+  if (["box", "circle", "line", "copy_region", "screenshot"].includes(step.action)) {
+    const region =
+      step.region && typeof step.region === "object" ? step.region : {};
     for (const field of ["x", "y", "w", "h"]) {
-      if (step[field] == null && step.region[field] != null)
-        step[field] = step.region[field];
+      if (step[field] == null && region[field] != null)
+        step[field] = region[field];
     }
-    if (step.w == null && step.region.width != null) step.w = step.region.width;
-    if (step.h == null && step.region.height != null)
-      step.h = step.region.height;
+    if (step.w == null) step.w = step.width ?? region.width;
+    if (step.h == null) step.h = step.height ?? region.height;
+    if (step.x2 == null && region.x2 != null) step.x2 = region.x2;
+    if (step.y2 == null && region.y2 != null) step.y2 = region.y2;
+    if (step.w == null && step.x2 != null && step.x != null)
+      step.w = Number(step.x2) - Number(step.x);
+    if (step.h == null && step.y2 != null && step.y != null)
+      step.h = Number(step.y2) - Number(step.y);
   }
   if (step.action === "drag") {
     if (step.from && typeof step.from === "object") {
@@ -430,6 +443,10 @@ function normalizeStep(step) {
     "y",
     "w",
     "h",
+    "width",
+    "height",
+    "x2",
+    "y2",
     "to_x",
     "to_y",
     "dy",
@@ -437,6 +454,21 @@ function normalizeStep(step) {
     "duration_ms",
   ]) {
     if (step[field] != null) step[field] = normalizeNumber(step[field]);
+  }
+  if (["box", "circle", "line", "copy_region", "screenshot"].includes(step.action)) {
+    // Normalize reversed corners, then clip the region to the shared display.
+    // This keeps a slightly overhanging outline usable instead of rejecting it.
+    for (const [position, size] of [["x", "w"], ["y", "h"]]) {
+      const start = step[position];
+      const extent = step[size];
+      if (!Number.isFinite(start) || !Number.isFinite(extent)) continue;
+      const first = Math.min(start, start + extent);
+      const last = Math.max(start, start + extent);
+      const clippedStart = Math.max(0, first);
+      const clippedEnd = Math.min(1000, last);
+      step[position] = clippedStart;
+      step[size] = Math.max(0, clippedEnd - clippedStart);
+    }
   }
   if (Array.isArray(step.points)) {
     step.points = step.points.map((pt) =>
@@ -532,10 +564,8 @@ function validate(steps) {
       if (![x, y].every(validCoord)) throw Error("Invalid position");
     }
     if (
-      ["box", "line", "copy_region"].includes(a) &&
-      (![w, h].every((n) => Number.isFinite(n) && n > 0) ||
-        x + w > 1000 ||
-        y + h > 1000)
+      ["box", "circle", "line", "copy_region"].includes(a) &&
+      ![w, h].every((n) => Number.isFinite(n) && n > 0)
     )
       throw Error("Invalid region");
     if (a === "screenshot") {
@@ -543,9 +573,7 @@ function validate(steps) {
       if (hasRegion) {
         if (
           ![x, y].every(validCoord) ||
-          ![w, h].every((n) => Number.isFinite(n) && n > 0) ||
-          x + w > 1000 ||
-          y + h > 1000
+          ![w, h].every((n) => Number.isFinite(n) && n > 0)
         )
           throw Error("Invalid region");
       }
