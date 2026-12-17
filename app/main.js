@@ -1385,6 +1385,7 @@ async function execute(steps, localOnly, resolveStep) {
         y: Math.round(start.y + ((target.y - start.y) * i) / frames),
       };
       await driver.move(toDriverPoint(last), heldButton);
+      showAgentCursor(last, !!heldButton);
       if (frames > 1) await delay(12);
     }
   };
@@ -1580,17 +1581,20 @@ async function execute(steps, localOnly, resolveStep) {
         ];
         const pathSteps = buildDragPath(waypoints, s.duration_ms);
         await inputState.pressMouse(driver, last, button);
+        showAgentCursor(last, true);
         try {
           for (const stepPt of pathSteps) {
             await check();
             last = lastPointer = { x: stepPt.x, y: stepPt.y };
             await driver.move(toDriverPoint(last), button);
+            showAgentCursor(last, true);
             await delay(stepPt.waitMs);
           }
           await check();
         } finally {
           if (inputState.heldMouseButtons().includes(button))
             await inputState.releaseMouse(driver, last, button).catch(() => {});
+          showAgentCursor(last, false);
         }
       }
       if (a === "mouse_down") {
@@ -1601,9 +1605,11 @@ async function execute(steps, localOnly, resolveStep) {
             alignWindowsPointer(last, current, screen, driver.move, mode);
         }
         await inputState.pressMouse(driver, last, s.button || "left");
+        showAgentCursor(last, true);
       }
       if (a === "mouse_up") {
         await inputState.releaseMouse(driver, last, s.button || "left");
+        showAgentCursor(last, false);
       }
       if (a.includes("click")) {
         if (!localOnly) {
@@ -1612,11 +1618,16 @@ async function execute(steps, localOnly, resolveStep) {
           if (process.platform === "win32")
             alignWindowsPointer(last, current, screen, driver.move, mode);
         }
-        await driver.click(
-          last,
-          a === "right_click" ? "right" : "left",
-          a === "double_click" ? 2 : 1,
-        );
+        showAgentCursor(last, true);
+        try {
+          await driver.click(
+            last,
+            a === "right_click" ? "right" : "left",
+            a === "double_click" ? 2 : 1,
+          );
+        } finally {
+          showAgentCursor(last, false);
+        }
       }
       if (a === "scroll") {
         await check();
