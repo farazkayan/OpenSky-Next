@@ -246,6 +246,7 @@ const actions = [
   "type",
   "screenshot",
   "label",
+  "point",
   "box",
   "line",
   "copy_region",
@@ -263,7 +264,7 @@ const tool = {
   type: "function",
   name: "desktop",
   description:
-    "Perform one or more ordered actions per call, including waits, screenshots, smooth drags, and mouse/key holds. All positions and dimensions use 0 to 1000 on each axis (origin top left). Use screenshot (full screen or x,y,w,h region) to inspect the screen on demand.",
+    "Perform ordered desktop actions, including screenshots, smooth drags, marks and mouse/key holds. Positions and dimensions always use 0–1000 coordinates across the entire shared display, even after a region screenshot (origin top left). For a named button or control, prefer point with its exact visible name: Opensky anchors it to native accessibility bounds instead of estimating coordinates. Use label, box and line for visual targets without an accessible control.",
   parameters: {
     type: "object",
     required: ["steps"],
@@ -306,7 +307,7 @@ const tool = {
             text: {
               type: "string",
               description:
-                "Literal typing, label, shortcut, single key for key_down/key_up, or app name: " +
+                "Literal typing, label text, exact visible control name for point, shortcut, single key for key_down/key_up, or app name: " +
                 appNames.join(", "),
             },
             dy: {
@@ -331,6 +332,7 @@ const tool = {
   },
 };
 const actionAliases = {
+  point_at: "point",
   doubleclick: "double_click",
   "double-click": "double_click",
   "double click": "double_click",
@@ -452,7 +454,15 @@ function validate(steps) {
     if (!s || !actions.includes(s.action)) throw Error("Unsupported action");
     const { action: a, x, y, w, h } = s;
     if (
-      ["open", "type", "press", "label", "key_down", "key_up"].includes(a) &&
+      [
+        "open",
+        "type",
+        "press",
+        "label",
+        "point",
+        "key_down",
+        "key_up",
+      ].includes(a) &&
       (typeof s.text !== "string" || !s.text || s.text.length > 5000)
     )
       throw Error("Invalid text");

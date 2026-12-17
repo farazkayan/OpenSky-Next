@@ -31,10 +31,32 @@ function drawLine(el, x, y, w, h) {
   svg.innerHTML = '<line x2="100%" y2="100%"/>';
   el.append(svg);
 }
-sky.on("clear", () => document.body.replaceChildren());
+let agentCursor;
+function showAgentCursor(s) {
+  if (!agentCursor) {
+    agentCursor = document.createElement("div");
+    agentCursor.className = "agent-cursor";
+    agentCursor.append(pointer());
+    document.body.append(agentCursor);
+  }
+  const x = (s.x * innerWidth) / 1000;
+  const y = (s.y * innerHeight) / 1000;
+  place(agentCursor, x - 10, y - 3, 34, 34);
+  agentCursor.classList.toggle("pressed", !!s.pressed);
+  agentCursor.style.opacity = "1";
+}
+sky.on("cursor", showAgentCursor);
+sky.on("cursor-hide", () => {
+  if (!agentCursor) return;
+  agentCursor.classList.remove("pressed");
+  agentCursor.style.opacity = "0";
+});
+sky.on("clear", () => {
+  document.querySelectorAll(".mark, .number").forEach((el) => el.remove());
+});
 sky.on("mark", (s) => {
   if (s.action === "numbers") {
-    document.body.replaceChildren();
+    document.querySelectorAll(".mark, .number").forEach((el) => el.remove());
     for (const [i, { x, y }] of s.points.entries()) {
       const badge = add("number");
       badge.style.left = x + "px";
