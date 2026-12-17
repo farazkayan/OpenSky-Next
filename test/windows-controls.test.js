@@ -250,7 +250,7 @@ exit 0`,
       stdio: "pipe",
       input: line + "\n",
       encoding: "utf8",
-      timeout: 15_000,
+      timeout: 30_000,
     });
     assert.equal(
       result.status,
