@@ -56,7 +56,7 @@ sky.on("clear", () => {
 });
 sky.on("mark", (s) => {
   if (s.action === "numbers") {
-    document.body.replaceChildren();
+    document.querySelectorAll(".mark, .number").forEach((el) => el.remove());
     for (const [i, { x, y }] of s.points.entries()) {
       const badge = add("number");
       badge.style.left = x + "px";
