@@ -201,7 +201,7 @@ Stop works from every state and goes straight to Idle.
 | Underline | A word or number | `mark-line` |
 | Numbers | Choosing by voice: “Click 7” | `mark-numbers` |
 
-Marks disappear when the window under them moves, when the next request starts or on Stop. They never take clicks.
+For a uniquely named accessible control, Opensky uses its native accessibility bounds for the pointer instead of estimating a coordinate from the image. Other marks use screenshot coordinates. Marks disappear when the window under them moves, when the next request starts or on Stop. They never take clicks.
 
 ### Menus
 
