@@ -191,6 +191,24 @@ test("the bar waits while a question is open, whatever else arrives", async () =
   assert.deepEqual(sent, []);
 });
 
+test("taking over pauses the bar but keeps the prompt available", async () => {
+  const { get, ui, sent, submit } = loadBar();
+  await ui("end", { kind: "paused", text: "Paused. You took over." });
+  assert.equal(get("prompt").hidden, false);
+  assert.equal(get("words").hidden, true);
+  assert.equal(get("carry").hidden, false);
+  assert.equal(get("go").hidden, true);
+
+  get("prompt").value = "open calculator";
+  get("prompt").oninput();
+  assert.equal(get("go").hidden, false);
+  assert.equal(get("carry").hidden, false);
+  await submit();
+
+  assert.deepEqual(sent, [["command", "open calculator"]]);
+  assert.equal(get("prompt").value, "");
+});
+
 test("a message names its way out and the bar only reports which button it was", async () => {
   const { get, ui, sent, buttons, text } = loadBar();
   await ui("end", {

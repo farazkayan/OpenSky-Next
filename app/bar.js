@@ -36,6 +36,7 @@ let size = { width: 240, height: 42 },
 const measure = document.createElement("canvas").getContext("2d");
 function wantedWidth() {
   if (!$("sheet").hidden || !$("settings").hidden) return 352;
+  if (mode === "paused") return over || input.value.trim() ? 360 : 320;
   if (mode === "idle" && (!hint || input.value))
     return over || input.value ? 320 : 240;
   if (mode === "listening" && !said) return 190;
@@ -81,15 +82,16 @@ function refresh() {
   const idle = mode === "idle";
   const running = voice || busy || ["listening", "working"].includes(mode);
   const recording = mode === "recording";
-  panel.classList.toggle("wide", idle && (over || typed));
+  const paused = mode === "paused";
+  panel.classList.toggle("wide", (idle || paused) && (over || typed));
   panel.classList.toggle("listening", mode === "listening");
   panel.classList.toggle("heard", mode === "listening" && !!said);
-  input.hidden = !idle;
+  input.hidden = !(idle || paused);
   input.placeholder =
     !$("sheet").hidden && $("sheet").dataset.kind === "reply"
       ? tr("Ask a follow-up…")
       : hint || tr("Ask Opensky…");
-  $("words").hidden = idle || (mode === "listening" && !said);
+  $("words").hidden = idle || paused || (mode === "listening" && !said);
   $("words").textContent = said;
   $("rec").hidden = !recording;
   $("wave").hidden = mode !== "listening";
@@ -101,9 +103,7 @@ function refresh() {
   // Typing works without a microphone. The button then sends what's written.
   const voiceOff = prefs?.wayland || prefs?.voice === false;
   $("go").hidden =
-    running || recording || ["paused", "done"].includes(mode)
-      ? true
-      : voiceOff && !typed;
+    running || recording || mode === "done" || (paused ? !typed : voiceOff && !typed);
   $("go").classList.toggle("mic", !typed);
   $("go").classList.toggle("stop", typed);
   $("go").replaceChildren(draw(typed ? "send" : "mic"));
