@@ -1,13 +1,13 @@
-/* Marks drawn over other apps. The white edge keeps them clear on any page. */
+/* Marks drawn over other apps. The light edge keeps them clear on any page. */
 .mark {
-  animation: arrive 500ms var(--ease-out);
+  animation: arrive 280ms var(--ease-out);
   box-sizing: border-box;
   position: absolute;
 }
 @keyframes arrive {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.97);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -19,23 +19,23 @@
 .mark span {
   background: var(--color-accent);
   box-shadow:
-    0 0 0 2px var(--color-primary),
-    0 5px 14px -3px var(--color-shadow);
+    0 0 0 1.5px var(--color-primary),
+    0 4px 12px -2px var(--color-shadow);
   color: var(--color-text);
   font-family: system-ui, sans-serif;
   font-size: var(--size-label);
 }
 .mark span {
-  border-radius: var(--radius-tile);
+  border-radius: var(--radius-control);
   box-sizing: border-box;
-  font-weight: 600;
+  font-weight: 560;
   left: 0;
   line-height: 1.35;
   max-height: calc(100vh - 16px);
   max-width: 280px;
   overflow: hidden;
   overflow-wrap: anywhere;
-  padding: 7px 13px;
+  padding: 6px 11px;
   position: absolute;
   top: 0;
   width: max-content;
@@ -68,11 +68,11 @@
   stroke-width: 8;
 }
 .box {
-  border: 3px solid var(--color-accent);
+  border: 2.5px solid var(--color-accent);
   border-radius: var(--radius-control);
   box-shadow:
-    0 0 0 2px var(--color-primary),
-    0 0 24px var(--color-glow);
+    0 0 0 1.5px var(--color-primary),
+    0 4px 14px var(--color-shadow);
 }
 /* A level line is thinner than its stroke. */
 .line svg {
@@ -84,16 +84,16 @@
 .line line {
   stroke: var(--color-accent);
   stroke-linecap: round;
-  stroke-width: 4;
+  stroke-width: 3.5;
 }
 .number {
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-small);
   display: grid;
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  height: 27px;
-  min-width: 27px;
+  font-weight: 650;
+  height: 25px;
+  min-width: 25px;
   place-items: center;
   /* Centered with margins, so arriving can still scale it. */
-  margin: -13.5px 0 0 -13.5px;
+  margin: -12.5px 0 0 -12.5px;
 }

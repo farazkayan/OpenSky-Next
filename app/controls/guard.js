@@ -3,9 +3,9 @@ const { controlMap, hints, hit, pointTarget, findLabel } = require("./map");
 const { cost, needsHand } = require("./cost");
 
 const uncertain =
-  "No visible change. Inspect the next image. Do not repeat this input or assume it worked.";
+  "No immediate visible change on screen. The action may still be processing or have taken effect silently. Inspect the latest screenshot before deciding the next step.";
 const uncertainClick =
-  "No visible change near the click. Inspect the new image for effects elsewhere. Do not repeat the click or assume it worked.";
+  "No immediate visible change near the click. The action may still be processing or have taken effect elsewhere. Inspect the latest screenshot before deciding the next step.";
 const changed =
   "The screen changed. Check the result in the new image before continuing.";
 const safeKey =
@@ -30,27 +30,6 @@ function needsReview(step) {
 const mutates = (s) =>
   s.action.includes("click") ||
   ["type", "press", "scroll", "open"].includes(s.action);
-function signature({ action, x, y, dy, text }, item) {
-  if (action.includes("click")) {
-    if (!item) {
-      return Number.isFinite(x) && Number.isFinite(y)
-        ? { action, x, y }
-        : JSON.stringify([action]);
-    }
-    return JSON.stringify([action, item.target.window, item.target.control.id]);
-  }
-  if (action === "scroll") return JSON.stringify([action, dy]);
-  return JSON.stringify([action, text]);
-}
-function repeats(attempt, retry) {
-  if (!retry || typeof retry !== "object" || typeof attempt !== "object")
-    return attempt === retry;
-  return (
-    attempt.action === retry.action &&
-    Math.abs(attempt.x - retry.x) < 5 &&
-    Math.abs(attempt.y - retry.y) < 5
-  );
-}
 const stale = () => {
   throw Error("Paused · The target changed. Ask again.");
 };
@@ -96,9 +75,10 @@ class Guard {
     this.controller = new AbortController();
     // A numbered selection spans two commands and needs the original AX references.
     if (!keepAccess) this.access.close();
-    this.observation = this.retry = this.cached = this.attempt = null;
+    this.observation = this.cached = null;
     this.unverified = false;
     this.unverifiedClick = false;
+    this.unverifiedStep = null;
     // Words typed for one request must never appear in a question about another.
     this.typed = null;
     this.typedBefore = false;
@@ -191,6 +171,18 @@ class Guard {
       this.access.close();
       return "";
     }
+    const previous = this.observation;
+    if (this.unverified && previous?.frame && frame !== previous.frame) {
+      if (
+        !this.unverifiedClick ||
+        !this.unverifiedStep ||
+        !this.patchMatches(previous.frame, frame, this.unverifiedStep)
+      ) {
+        this.unverified = false;
+        this.unverifiedClick = false;
+        this.unverifiedStep = null;
+      }
+    }
     const current = (this.observation = { frame, map: this.map() });
     if (!share) return "";
     const controls = await current.map;
@@ -205,19 +197,12 @@ class Guard {
     const { signal, observation } = this;
     this.cached = null;
     signal.throwIfAborted();
-    if (this.unverified && !observation?.map && mutates(step))
-      throw Error("Paused · Waiting for a new screen.");
     const click = step.action.includes("click");
     const item =
       click && step.x != null && observation
         ? hit(await (observation.map ??= this.map()), step.x, step.y)
         : null;
     signal.throwIfAborted();
-    if (mutates(step)) {
-      this.attempt = signature(step, item);
-      if (repeats(this.attempt, this.retry))
-        throw Error("Paused · That action had no visible effect.");
-    }
     const review = needsReview(step, item);
     if (!click && !review) return {};
     await check();
@@ -230,7 +215,9 @@ class Guard {
     // reduced model prompts. Always review its sensitive steps.
     const app = review ? this.front() : null;
     const kind = review ? cost(step, { item, app }) : null;
+    let reviewed = false;
     if (review && (requireReview || this.asks(step, item, kind))) {
+      reviewed = true;
       const typed = this.typed;
       const words = await this.written(app, item);
       signal.throwIfAborted();
@@ -254,16 +241,13 @@ class Guard {
       // It also quoted words from one window, so the key must go to that one.
       if (words && !(await this.inWindow(await typed.window, item))) stale();
       signal.throwIfAborted();
-    }
-    // A target must still look as it did in the proposal after confirmation.
-    // This also protects unlabelled controls and apps with no accessibility API.
-    {
+      // A target must still look as it did in the proposal after confirmation.
       const now = await this.read();
       signal.throwIfAborted();
       if (!this.patchMatches(frame, now, step)) stale();
     }
     await check();
-    if (!item) return { frame };
+    if (!item) return { frame, reviewed };
     if (centerButton(step, item)) {
       // Native activation can await a slow app. Preserve takeover while it runs.
       let paused;
@@ -294,10 +278,12 @@ class Guard {
         );
       return { pressed: true };
     }
-    return { frame, target: item.target };
+    return { frame, target: item.target, reviewed };
   }
-  async recheck({ target, frame }, step) {
+  async recheck({ target, frame, reviewed }, step) {
     const { signal } = this;
+    signal.throwIfAborted();
+    if (!reviewed) return;
     if (target && !(await this.access.run("matches", target))) stale();
     signal.throwIfAborted();
     const now = await this.read();
@@ -331,17 +317,19 @@ class Guard {
       frame = await next();
       same = unchanged(frame);
     }
+    if (same && step.action === "open") {
+      await this.delay(280);
+      frame = await next();
+      same = unchanged(frame);
+    }
     this.unverified = same;
     this.unverifiedClick = same && local;
-    this.retry = this.unverified ? this.attempt : null;
+    this.unverifiedStep = same ? step : null;
     this.cached = { frame, at: performance.now() };
     // Another complete call can arrive in this same model response.
     // Keep its baseline, but never reuse the previous control identities.
     this.observation = { frame, map: null };
-    return this.unverified
-      ? (local ? uncertainClick : uncertain) +
-          (more ? " Remaining actions were skipped." : "")
-      : changed;
+    return this.unverified ? (local ? uncertainClick : uncertain) : changed;
   }
 }
 module.exports = { Guard, needsReview, mutates };

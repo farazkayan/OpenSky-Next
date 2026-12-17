@@ -4,7 +4,6 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const { isWorkflow, workflow } = require("../app/workflows");
-const { maxSteps } = require("../app/commands");
 const ChatCompletions = require("../app/chat-completions");
 const LocalVision = require("../app/local-vision");
 
@@ -30,7 +29,6 @@ function setup(t, check = async () => {}) {
       for (const step of steps) {
         const action = await resolveStep(step, check);
         if (action) actions.push(action);
-        if (guard.unverified) break;
       }
     },
   };
@@ -78,7 +76,7 @@ test("bad definitions and missing or extra inputs fail before the first action",
     'save workflow sample ["type {{bad name}}"]',
     'save workflow sample ["press {{key}}"]',
     'save workflow sample ["scroll down 4000"]',
-    "save workflow sample " + JSON.stringify(Array(maxSteps + 1).fill("wait")),
+    "save workflow sample []",
   ]) {
     assert(isWorkflow(text));
     await assert.rejects(run(text));
@@ -211,22 +209,22 @@ test("takeover during a pause or control lookup prevents later steps", async (t)
   }
 });
 
-test("a failed check or unverified action skips remaining inputs", async (t) => {
-  const { run, guard, actions, options } = setup(t);
+test("a failed check stops before input, while long workflows and unchanged frames finish", async (t) => {
+  const { run, guard, actions } = setup(t);
   await run('save workflow inspect ["expect Reports","next tab","zoom in"]');
   await assert.rejects(run("run workflow inspect"), /matching control/);
   assert.equal(actions.length, 0);
   guard.map = async () => [button(20)];
-  const execute = options.run;
-  options.run = (steps, resolve) => {
-    return execute(steps, async (...args) => {
-      const action = await resolve(...args);
-      if (action) guard.unverified = true;
-      return action;
-    });
-  };
-  assert.match(await run("run workflow inspect"), /paused/);
-  assert.deepEqual(actions, [{ action: "press", text: "ctrl+tab" }]);
+  guard.unverified = true;
+  assert.equal(await run("run workflow inspect"), "Workflow complete");
+  assert.equal(actions.length, 2);
+
+  // Workflows are not restricted to 8 steps.
+  const longSteps = Array.from({ length: 12 }, () => "next tab");
+  await run("save workflow long-run " + JSON.stringify(longSteps));
+  actions.length = 0;
+  assert.equal(await run("run workflow long-run"), "Workflow complete");
+  assert.equal(actions.length, 12);
 });
 
 test("locally transcribed workflows stay out of provider requests and history", async (t) => {

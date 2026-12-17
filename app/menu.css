@@ -1,23 +1,25 @@
 /* Opensky’s own menu, below its icon. See design/COMPONENTS.md. */
 #menu {
   border-radius: var(--radius-tile);
-  padding: 6px;
+  padding: 5px;
   width: 250px;
 }
 #menu header {
   align-items: center;
+  border-bottom: 1px solid var(--color-line);
   display: flex;
-  gap: 10px;
-  padding: 8px 9px 11px;
+  gap: 9px;
+  margin-bottom: 5px;
+  padding: 6px 8px 9px;
 }
 #menu header img {
-  border-radius: var(--radius-control);
-  height: 32px;
-  width: 32px;
+  border-radius: var(--radius-small);
+  height: 28px;
+  width: 28px;
 }
 #menu header b {
   display: block;
-  font-weight: 630;
+  font-weight: 580;
   line-height: 1.25;
 }
 #menu header small {
@@ -31,8 +33,8 @@
   background: var(--color-ok);
   border-radius: 50%;
   content: "";
-  height: 7px;
-  width: 7px;
+  height: 6px;
+  width: 6px;
 }
 #menu header .busy::before {
   background: var(--color-ice);
@@ -44,12 +46,16 @@
   align-items: center;
   border-radius: var(--radius-control);
   display: flex;
-  min-height: 32px;
-  padding: 0 10px;
+  min-height: 30px;
+  padding: 0 9px;
   text-align: left;
+  transition: background var(--motion-quick);
   width: 100%;
 }
-#menu button:hover,
+#menu button:hover {
+  background: var(--color-fill-hover);
+  outline: 0;
+}
 #menu button:focus-visible {
   background: var(--color-accent);
   outline: 0;
@@ -64,17 +70,20 @@
   color: var(--color-text);
 }
 #menu .fix {
-  background: color-mix(in srgb, var(--color-warn) 15%, transparent);
+  background: color-mix(in srgb, var(--color-warn) 12%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--color-warn) 28%, transparent);
   color: var(--color-warn);
   margin-bottom: 4px;
 }
 #menu .fix:hover,
 #menu .fix:focus-visible {
+  background: color-mix(in srgb, var(--color-warn) 22%, transparent);
   color: var(--color-text);
 }
 #menu hr {
   background: var(--color-line);
   border: 0;
   height: 1px;
-  margin: 6px 10px;
+  margin: 5px 8px;
 }

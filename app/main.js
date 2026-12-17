@@ -39,7 +39,11 @@ const {
   whisperLanguage,
 } = require("./languages");
 const { LocalCommands, folders, programs, validate } = require("./commands");
-const { windowsApps, openWindowsApp } = require("./windows-apps");
+const {
+  windowsApps,
+  openWindowsApp,
+  openWindowsChrome,
+} = require("./windows-apps");
 const Live = require("./realtime");
 const { Gemini } = require("./gemini");
 const LocalVision = require("./local-vision");
@@ -858,7 +862,7 @@ function presenceState() {
   if (reviewing())
     Object.assign(state, { kind: "warn", text: tr("Waiting for you") });
   else if (busy)
-    Object.assign(state, { kind: "busy", text: doingNow || tr("Working") });
+    Object.assign(state, { kind: "busy", text: doingNow || tr("Working…") });
   else if (voice) Object.assign(state, { kind: "busy", text: tr("Listening") });
   else if (!config.onboarded)
     off("Setup isn’t finished", tr("Finish setup"), "setup");
@@ -1010,10 +1014,6 @@ function listeningTip() {
     : tr("Opensky · Listening");
 }
 function finish(message, kind = "done") {
-  if (guard.unverified || guard.unverifiedClick) {
-    kind = "notice";
-    message = unsure(tr);
-  }
   guard.reset(numbers.active);
   visibility?.restore();
   presence?.setToolTip(voice ? listeningTip() : "Opensky");
@@ -1132,6 +1132,8 @@ async function openProgram(name) {
     return;
   }
   if (linux) return driver.launch(name);
+  if (process.platform === "win32" && name === "chrome")
+    return openWindowsChrome();
   if (process.platform === "win32" && windowsApps.includes(name))
     return openWindowsApp(name);
   const target = programs[name][mac ? 0 : 1];
@@ -1158,27 +1160,27 @@ function doing({ action, text }) {
     });
   return tr(
     {
-      move: "Moving the mouse",
-      click: "Clicking",
-      double_click: "Clicking",
-      right_click: "Clicking",
-      type: "Typing",
-      press: "Pressing keys",
-      scroll: "Scrolling",
-      copy_region: "Taking a screenshot",
-      record: "Recording",
-    }[action] || "Working",
+      move: "Moving…",
+      click: "Clicking…",
+      double_click: "Clicking…",
+      right_click: "Clicking…",
+      type: "Typing…",
+      press: "Pressing…",
+      scroll: "Scrolling…",
+      copy_region: "Capturing…",
+      record: "Recording…",
+    }[action] || "Working…",
   );
 }
 // Connections report these steps in English. Anything else is a reply that
 // is still being written.
 const steps = {
-  "Transcribing locally…": "Working",
-  "Looking…": "Looking at your screen",
-  "Thinking…": "Thinking",
-  "Thinking locally…": "Thinking",
-  "Checking…": "Checking the result",
-  "Connecting to ChatGPT…": "Connecting to ChatGPT",
+  "Transcribing locally…": "Working…",
+  "Looking…": "Looking…",
+  "Thinking…": "Thinking…",
+  "Thinking locally…": "Thinking…",
+  "Checking…": "Checking…",
+  "Connecting to ChatGPT…": "Connecting…",
 };
 function progress(text) {
   if (text === "Listening…") return ui("listening");
@@ -1291,7 +1293,6 @@ async function execute(steps, localOnly, resolveStep) {
     if (before.pressed) {
       await delay(55);
       await verify();
-      if (guard.unverified) break;
       continue;
     }
     if (["label", "box", "line"].includes(a)) {
@@ -1331,11 +1332,17 @@ async function execute(steps, localOnly, resolveStep) {
       await openProgram(s.text);
       if (!localOnly) await delay(220);
       await verify();
-      if (guard.unverified) break;
       continue;
     }
     if (a === "wait") {
-      await delay(400);
+      const total = Math.min(
+        5000,
+        Math.max(100, Math.round((s.seconds ?? 0.4) * 1000)),
+      );
+      for (let elapsed = 0; elapsed < total; elapsed += 100) {
+        await delay(Math.min(100, total - elapsed));
+        await check();
+      }
       continue;
     }
     if (mac && !systemPreferences.isTrustedAccessibilityClient(false))
@@ -1446,7 +1453,6 @@ async function execute(steps, localOnly, resolveStep) {
     if (a === "type") guard.wrote(s.text);
     if (!localOnly) await delay(config.slow ? 250 : 55);
     await verify();
-    if (guard.unverified) break;
   }
   return result;
 }
@@ -1534,7 +1540,7 @@ function connect() {
       message.startsWith("Paused · ")
         ? stop(message)
         : finish(
-            tr(message),
+            tr(message === "Done" ? "Completed" : message),
             acted && message.length <= 48 && !/[\n?]/.test(message)
               ? "done"
               : "reply",
@@ -1910,7 +1916,7 @@ async function run(input) {
     } else {
       if (target) {
         arm();
-        status(tr("Looking at your screen"));
+        status(tr("Looking…"));
       }
       if (await guard.point(input, config.language)) {
         if (token === epoch) finish(tr("Marked"));

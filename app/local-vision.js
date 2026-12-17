@@ -2,6 +2,7 @@ const { conversation } = require("./conversation");
 const { LocalCommands, validate, tool } = require("./commands");
 const { pointTarget } = require("./controls/map");
 const { instructions } = require("./realtime");
+const { AgentSession, extractJsonObject } = require("./agent");
 
 const { Speech, noTranscript } = require("./speech");
 const {
@@ -51,7 +52,6 @@ const strict = {
         steps: {
           type: "array",
           minItems: 1,
-          maxItems: 4,
           items: {
             anyOf: [
               step(["click", "double_click", "right_click"], point),
@@ -310,11 +310,11 @@ class LocalVision {
         if (signal.aborted) return;
         if (kind === "question") return await this.look(text, signal);
       }
-      let rejected = false,
-        acted = false,
+      const agent = new AgentSession();
+      let acted = false,
         last,
         retry;
-      for (let i = 0; i < 20; i++) {
+      for (let i = 0; ; i++) {
         this.arm();
         this.status(dialogue ? "Thinking locally…" : "Looking…");
         if (this.here) await this.server();
@@ -378,9 +378,11 @@ class LocalVision {
         try {
           reply = JSON.parse(content);
         } catch {
-          throw Error(
-            "The local model didn’t return valid JSON. Try a shorter request or a different model.",
-          );
+          reply = extractJsonObject(content);
+          if (reply === null)
+            throw Error(
+              "The local model didn’t return valid JSON. Try a shorter request or a different model.",
+            );
         }
         // Opensky's own server sends one or the other, never both.
         if (this.here) reply = { answer: "", steps: [], ...reply };
@@ -409,20 +411,32 @@ class LocalVision {
         } catch (e) {
           // Small local models often misname an app or a key. Nothing ran yet,
           // so say why once and let the model correct the batch.
-          if (rejected) throw e;
-          rejected = true;
+          const feedback = agent.recover(e, steps);
+          if (!feedback) throw e;
           retry =
             "Opensky rejected those steps before running them: " +
             e.message +
-            ". Nothing changed on screen. Reply again for the same request and follow the schema exactly.";
+            ". " +
+            feedback +
+            " Reply again for the same request and follow the schema exactly.";
           continue;
         }
-        const result = await this.act(checked);
+        let result;
+        try {
+          result = await this.act(checked);
+        } catch (e) {
+          if (signal.aborted) return;
+          const feedback = agent.recover(e, checked);
+          if (!feedback) throw e;
+          retry = feedback;
+          continue;
+        }
         if (signal.aborted) return;
         acted = true;
-        if (result) messages.push({ role: "user", content: result });
+        const check = agent.record(checked, result);
+        const note = [result, check.note].filter(Boolean).join("\n");
+        if (note) messages.push({ role: "user", content: note });
       }
-      throw Error("Paused after 20 steps. Ask to continue.");
     } catch (e) {
       if (!signal.aborted)
         this.fail(

@@ -80,7 +80,7 @@ test("malformed tool call arguments report clean errors instead of raw TypeError
   );
   await makeClient(async () => toolResponse("null"), errors).ask("Scroll down");
   assert.equal(errors[0], "Invalid tool arguments from Custom gateway.");
-  assert.match(errors[1], /Expected 1–8 actions/);
+  assert.match(errors[1], /Expected at least one action/);
 });
 
 test("a truncated JSON tool reply cannot dispatch actions or capture a follow-up frame", async () => {

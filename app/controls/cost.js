@@ -176,6 +176,8 @@ function key(step, app, platform) {
     /^(?:primary|ctrl)\+(?:shift\+)?v$/.test(chord)
   )
     return app ? "run" : "unknown";
+  // Opening Start / OS search is non-destructive; meta+<key> chords stay guarded.
+  if (chord === "meta" || chord === "primary+space") return null;
   return editing.test(chord) || commands.test(chord) ? null : "unknown";
 }
 

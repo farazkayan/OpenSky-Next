@@ -538,7 +538,7 @@ sky.on("ui", async (name, data) => {
       clearTimeout(startErrorTimer);
       // A reply that is still being written.
       mode = "working";
-      said = tr("Answering");
+      said = tr("Answering…");
       showReply(data);
       break;
     }

@@ -52,9 +52,14 @@ function registered(family) {
   return result === 122 && count.readUInt32LE() > 0; // ERROR_INSUFFICIENT_BUFFER
 }
 
-// No PATH search. Only fixed locations or an exact packaged app ID can launch.
-async function openWindowsApp(
-  name,
+const chromeApp = {
+  label: "Google Chrome",
+  paths: ["Google/Chrome/Application/chrome.exe"],
+  user: "Google/Chrome/Application/chrome.exe",
+};
+
+async function launchWindowsApp(
+  app,
   {
     env = process.env,
     exists = isFile,
@@ -62,8 +67,6 @@ async function openWindowsApp(
     run = spawn,
   } = {},
 ) {
-  if (!windowsApps.includes(name)) throw Error("Unsupported app");
-  const app = apps[name];
   const candidates = [];
   const add = (root, relative) => {
     if (/^[a-z]:[\\/]/i.test(root) && !root.split(/[\\/]/).includes(".."))
@@ -105,4 +108,14 @@ async function openWindowsApp(
   }
 }
 
-module.exports = { windowsApps, openWindowsApp };
+// No PATH search. Only fixed locations or an exact packaged app ID can launch.
+async function openWindowsApp(name, options) {
+  if (!windowsApps.includes(name)) throw Error("Unsupported app");
+  return launchWindowsApp(apps[name], options);
+}
+
+async function openWindowsChrome(options) {
+  return launchWindowsApp(chromeApp, options);
+}
+
+module.exports = { windowsApps, openWindowsApp, openWindowsChrome };

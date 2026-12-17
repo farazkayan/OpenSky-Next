@@ -163,16 +163,6 @@ const korean = {
   Restart: "다시 시작",
   "Setup isn’t finished": "설정이 끝나지 않았습니다",
   "Some access is off": "일부 권한이 꺼져 있습니다",
-  "Moving the mouse": "마우스 이동 중",
-  Clicking: "클릭 중",
-  Typing: "입력 중",
-  "Pressing keys": "키 누르는 중",
-  Scrolling: "스크롤 중",
-  "Taking a screenshot": "스크린샷 찍는 중",
-  Recording: "녹화 중",
-  Thinking: "생각 중",
-  "Checking the result": "결과 확인 중",
-  "Connecting to ChatGPT": "ChatGPT에 연결 중",
   "There isn’t enough free space for the ChatGPT connector.":
     "ChatGPT 연결 프로그램을 설치할 공간이 부족합니다.",
   "The ChatGPT connector didn’t arrive intact, so Opensky threw it away. Try again.":
@@ -334,7 +324,6 @@ const korean = {
   "That didn’t work": "잘되지 않았습니다",
   OK: "확인",
   "Recording, {now} of {total}": "녹화 중, {now} / {total}",
-  Answering: "답변 중",
   "Press + below the list, then choose Opensky. Finder shows where it is.":
     "목록 아래의 +를 누르고 Opensky를 선택하세요. Finder에서 위치를 보여 줍니다.",
   "Drag Opensky into the list": "Opensky를 목록으로 끌어다 놓으세요",
@@ -370,7 +359,6 @@ const korean = {
   "Voice couldn’t start": "음성을 시작할 수 없습니다",
   "Type instead": "대신 입력하기",
   "Try again": "다시 시도",
-  "Looking at your screen": "화면을 보는 중",
   "Couldn’t find that on your screen.": "화면에서 찾을 수 없습니다.",
   "Ask Opensky": "Opensky에게 요청",
   "Stop listening": "듣기 중지",
@@ -398,17 +386,11 @@ const korean = {
   "On {computer}": "{computer}에서 실행",
   "Key from {variable}": "{variable}의 키 사용",
   "Key saved on {computer}": "{computer}에 키 저장됨",
-  "Your AI": "사용할 AI",
   Voice: "음성",
-  "Heard by {service}": "{service}에서 음성 인식",
-  "Turned into text on {computer}": "{computer}에서 텍스트로 변환",
   "Ask before": "먼저 확인할 작업",
   Access: "접근 권한",
-  "Something is off": "꺼진 항목이 있습니다",
-  "Everything is on": "모두 켜져 있습니다",
   Shortcut: "단축키",
   "Not set": "설정되지 않음",
-  "Show Opensky in": "Opensky 표시 위치",
   Both: "둘 다",
   "Open at login": "로그인할 때 열기",
   More: "더 보기",
@@ -419,7 +401,6 @@ const korean = {
   Suggested: "추천",
   "More models": "다른 모델",
   Speed: "속도",
-  "Fast uses more of your plan": "빠름은 요금제 사용량이 더 많습니다",
   Normal: "보통",
   Fast: "빠름",
   "Live conversation": "실시간 대화",
@@ -443,9 +424,6 @@ const korean = {
   "On your network or online": "내부 네트워크 또는 온라인",
   "Your current AI stays connected until the new one works.":
     "새 AI가 작동할 때까지 현재 AI가 유지됩니다.",
-  "Say it instead of typing": "입력하는 대신 말하세요",
-  "You can still type": "계속 입력할 수 있습니다",
-  "Start listening when Opensky opens": "Opensky를 열 때 듣기 시작",
   "{service} hears you directly while you talk.":
     "말하는 동안 {service}에서 음성을 직접 듣습니다.",
   "Speech is turned into text on {computer}. The sound is never saved or sent.":
@@ -457,11 +435,7 @@ const korean = {
   "No language with that name.": "해당 이름의 언어가 없습니다.",
   "Moving, sending, buying, deleting or recording.":
     "이동, 전송, 구매, 삭제 또는 녹화할 때.",
-  "Moving, sending, buying, deleting": "이동, 전송, 구매, 삭제",
-  "Every click and keystroke": "모든 클릭과 키 입력",
-  "Slower. You approve each step.": "더 느립니다. 단계마다 승인합니다.",
   Never: "안 함",
-  "Never asks": "확인하지 않음",
   "Clicks and typing": "클릭과 입력",
   "Opensky acts without checking with you.": "Opensky가 확인 없이 작업합니다.",
   "A wrong click could send, buy or delete something. Stop still works at any time.":
@@ -476,20 +450,13 @@ const korean = {
     "이 데스크톱에서는 앱이 단축키를 설정할 수 없습니다. 키보드 설정에서 Opensky를 여는 단축키를 추가하세요.",
   "Opens and hides Opensky from any app.":
     "어떤 앱에서든 Opensky를 열고 숨깁니다.",
-  "What you can say": "말할 수 있는 명령",
-  "Quick commands that skip your AI": "AI를 거치지 않는 빠른 명령",
   Instructions: "지침",
-  "How Opensky should work with you": "Opensky가 작업하는 방식",
-  "Pause when I move the mouse": "마우스를 움직이면 일시 정지",
   Easily: "민감하게",
   Less: "둔감하게",
-  "Slower mouse": "느린 마우스",
-  "So you can follow along": "움직임을 따라 볼 수 있게",
   "Share button names": "버튼 이름 공유",
   "Helps your AI find things. Names can include private text.":
     "AI가 항목을 찾는 데 도움이 됩니다. 이름에 개인 정보가 포함될 수 있습니다.",
   Updates: "업데이트",
-  "Set up again": "다시 설정하기",
   "These happen right away, without your AI.": "AI 없이 바로 실행됩니다.",
   "For example: use metric units, and keep emails short.":
     "예: 미터법을 사용하고 이메일은 짧게 써 주세요.",
@@ -606,7 +573,6 @@ const korean = {
   "Waiting for you": "응답을 기다리는 중",
   "Scroll to the end first": "먼저 끝까지 스크롤하세요",
   "Starting voice…": "음성 인식 시작 중…",
-
   "Part of Opensky’s voice is missing. Install Opensky again to use it. You can still type.":
     "Opensky의 음성 인식 구성 요소가 일부 없습니다. 사용하려면 Opensky를 다시 설치하세요. 텍스트 입력은 계속 사용할 수 있습니다.",
   "Voice couldn’t start. Try again, or reopen Opensky. You can still type.":
@@ -615,20 +581,16 @@ const korean = {
     "음성 인식이 예기치 않게 중단되었습니다. 다시 시도하세요.",
   "Choose TrustedRouter for this key.":
     "이 키를 사용하려면 TrustedRouter를 선택하세요.",
-
   "Try scroll, screenshot, open or label.":
     "scroll, screenshot, open 또는 label을 사용하세요.",
   "Paused · The target changed. Ask again.":
     "일시 중지 · 대상이 변경되었습니다. 다시 요청하세요.",
-
   "Focus a window before opening Opensky.":
     "Opensky를 열기 전에 대상 창을 선택하세요.",
-
   "Use one active display on niri or Sway.":
     "niri 또는 Sway에서는 디스플레이 하나만 활성화하세요.",
   "Check your niri or Sway session.": "niri 또는 Sway 세션을 확인하세요.",
   "Cannot read the Wayland session.": "Wayland 세션을 읽을 수 없습니다.",
-
   "Display changed. Ask again.":
     "디스플레이가 변경되었습니다. 다시 요청해 주세요.",
   Marked: "표시됨",
@@ -641,14 +603,10 @@ const korean = {
     "활성 창에서 지원되는 컨트롤을 찾지 못했습니다.",
   "Stop live sharing before showing numbers.":
     "번호를 표시하려면 먼저 실시간 공유를 중지하세요.",
-
   Language: "언어",
-
   "OpenAI-compatible API": "OpenAI 호환 API",
-
   "These steps came back as text and didn’t run. Choose a model that supports native tool calls.":
     "이 단계는 텍스트로 반환되어 실행되지 않았습니다. 도구 호출을 기본 지원하는 모델을 선택하세요.",
-
   "Allow Accessibility to click and type.":
     "클릭과 입력을 사용하려면 손쉬운 사용 권한을 허용하세요.",
   "Standard apps only. Windows protects elevated windows.":
@@ -669,41 +627,29 @@ const korean = {
   Command: "명령",
   Settings: "설정",
   Stop: "중지",
-
   Model: "모델",
-
   Microphone: "마이크",
-
   Continue: "계속",
-
   "Start listening": "듣기 시작",
-
   Cancel: "취소",
-
   "whisper-server at {url} timed out. Wait for the model to load, then refresh.":
     "{url}의 whisper-server 응답 시간이 초과되었습니다. 모델이 로드되면 새로고침하세요.",
   "Cannot reach whisper-server at {url}. Start it on this computer. You can still type.":
     "{url}의 whisper-server에 연결할 수 없습니다. 이 컴퓨터에서 서버를 시작하세요. 텍스트 입력은 계속 사용할 수 있습니다.",
   "The service at {url} did not report ready. Check the whisper-server port and model.":
     "{url}의 서비스가 준비 상태를 보고하지 않았습니다. whisper-server 포트와 모델을 확인하세요.",
-
   "Choose a model first.": "먼저 모델을 선택하세요.",
-
   Listening: "듣는 중",
-  Working: "작업 중",
-
   "Quit Opensky": "Opensky 종료",
   "Opensky · Sharing screen and microphone": "Opensky · 화면 및 마이크 공유 중",
   "Opensky · Listening": "Opensky · 듣는 중",
   "Opensky · Working": "Opensky · 작업 중",
   "Listening…": "듣는 중…",
-
   "Whisper didn’t recognize a command. Try again or type it.":
     "Whisper가 명령을 인식하지 못했습니다. 다시 말하거나 직접 입력해 주세요.",
   Done: "완료",
   "Screenshot copied": "화면 캡처를 복사했습니다",
   "Connecting to ChatGPT…": "ChatGPT 연결 중…",
-
   "The Gemini Live connection was refused. Check your network or proxy settings.":
     "Gemini Live 연결이 거부되었습니다. 네트워크 또는 프록시 설정을 확인하세요.",
   "Could not reach Gemini Live. Check your network or proxy settings.":
@@ -745,11 +691,37 @@ const korean = {
     "OpenAI 사용량 한도 또는 할당량에 도달했습니다. 사용량을 확인한 뒤 다시 시도하세요.",
   "OpenAI Realtime refused the connection.":
     "OpenAI Realtime이 연결을 거부했습니다.",
-
   "Local Whisper took more than {seconds} seconds. Try a shorter command or a smaller Whisper model.":
     "로컬 Whisper가 {seconds}초 안에 응답하지 않았습니다. 더 짧은 명령이나 더 작은 Whisper 모델을 사용하세요.",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
     "로컬 모델이 {seconds}초 안에 응답하지 않았습니다. 더 작은 모델을 사용하거나 요청을 줄여 보세요.",
+  "Moving…": "이동 중…",
+  "Clicking…": "클릭 중…",
+  "Typing…": "입력 중…",
+  "Pressing…": "키 입력 중…",
+  "Scrolling…": "스크롤 중…",
+  "Capturing…": "캡처 중…",
+  "Recording…": "녹화 중…",
+  "Thinking…": "생각 중…",
+  "Working…": "작업 중…",
+  "Connecting…": "연결 중…",
+  "Answering…": "답변 중…",
+  Completed: "완료됨",
+  AI: "AI",
+  "Via {service}": "{service} 사용",
+  "Needs attention": "확인 필요",
+  "All enabled": "모두 켜짐",
+  "Show in": "표시 위치",
+  "Uses more quota": "할당량 더 사용",
+  "Auto-listen on open": "열 때 자동 듣기",
+  "Sensitive actions": "민감한 작업",
+  "Every action": "모든 작업",
+  "Approve each step.": "단계마다 승인합니다.",
+  Commands: "명령",
+  "Run locally without AI": "AI 없이 로컬에서 실행",
+  "Mouse takeover": "마우스 개입",
+  "Slow pointer": "느린 포인터",
+  "Run setup": "설정 다시 실행",
 };
 
 const simplifiedChinese = {
@@ -892,16 +864,6 @@ const simplifiedChinese = {
   Restart: "重新启动",
   "Setup isn’t finished": "设置尚未完成",
   "Some access is off": "部分权限未打开",
-  "Moving the mouse": "正在移动鼠标",
-  Clicking: "正在点按",
-  Typing: "正在输入",
-  "Pressing keys": "正在按键",
-  Scrolling: "正在滚动",
-  "Taking a screenshot": "正在截屏",
-  Recording: "正在录制",
-  Thinking: "正在思考",
-  "Checking the result": "正在检查结果",
-  "Connecting to ChatGPT": "正在连接到 ChatGPT",
   "There isn’t enough free space for the ChatGPT connector.":
     "可用空间不足，无法安装 ChatGPT 连接器。",
   "The ChatGPT connector didn’t arrive intact, so Opensky threw it away. Try again.":
@@ -1053,7 +1015,6 @@ const simplifiedChinese = {
   Send: "发送",
   "That didn’t work": "没有成功",
   "Recording, {now} of {total}": "正在录制，{now} / {total}",
-  Answering: "正在回答",
   "Press + below the list, then choose Opensky. Finder shows where it is.":
     "点按列表下方的 +，然后选择 Opensky。访达会显示它的位置。",
   "Drag Opensky into the list": "将 Opensky 拖到列表中",
@@ -1084,7 +1045,6 @@ const simplifiedChinese = {
   "Voice couldn’t start": "无法启动语音",
   "Type instead": "改用键盘输入",
   "Try again": "重试",
-  "Looking at your screen": "正在查看你的屏幕",
   "Couldn’t find that on your screen.": "在屏幕上找不到它。",
   "Ask Opensky": "询问 Opensky",
   "Stop listening": "停止聆听",
@@ -1111,17 +1071,11 @@ const simplifiedChinese = {
   "On {computer}": "在{computer}上运行",
   "Key from {variable}": "使用 {variable} 中的密钥",
   "Key saved on {computer}": "密钥已保存在{computer}上",
-  "Your AI": "你的 AI",
   Voice: "语音",
-  "Heard by {service}": "由 {service} 聆听",
-  "Turned into text on {computer}": "在{computer}上转成文字",
   "Ask before": "操作前询问",
   Access: "权限",
-  "Something is off": "有项目未打开",
-  "Everything is on": "全部已打开",
   Shortcut: "快捷键",
   "Not set": "未设置",
-  "Show Opensky in": "Opensky 显示在",
   Both: "两者",
   "Open at login": "登录时打开",
   More: "更多",
@@ -1132,7 +1086,6 @@ const simplifiedChinese = {
   Suggested: "推荐",
   "More models": "更多模型",
   Speed: "速度",
-  "Fast uses more of your plan": "“快速”会消耗更多套餐用量",
   Normal: "标准",
   Fast: "快速",
   "Live conversation": "实时对话",
@@ -1153,9 +1106,6 @@ const simplifiedChinese = {
   "On your network or online": "在你的网络中或在线",
   "Your current AI stays connected until the new one works.":
     "新 AI 可用之前，当前的 AI 会保持连接。",
-  "Say it instead of typing": "用说话代替打字",
-  "You can still type": "你仍可以打字",
-  "Start listening when Opensky opens": "打开 Opensky 时开始聆听",
   "{service} hears you directly while you talk.":
     "说话时，{service} 会直接听到你的声音。",
   "Speech is turned into text on {computer}. The sound is never saved or sent.":
@@ -1167,11 +1117,7 @@ const simplifiedChinese = {
   "No language with that name.": "没有这个名称的语言。",
   "Moving, sending, buying, deleting or recording.":
     "移动、发送、购买、删除或录制时。",
-  "Moving, sending, buying, deleting": "移动、发送、购买、删除",
-  "Every click and keystroke": "每次点按和按键",
-  "Slower. You approve each step.": "较慢。每一步都由你批准。",
   Never: "从不",
-  "Never asks": "从不询问",
   "Clicks and typing": "点按和输入操作",
   "Opensky acts without checking with you.": "Opensky 会直接操作，不再询问。",
   "A wrong click could send, buy or delete something. Stop still works at any time.":
@@ -1184,20 +1130,13 @@ const simplifiedChinese = {
   "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Opensky.":
     "你的桌面不允许应用设置快捷键。请在键盘设置中添加打开 Opensky 的快捷键。",
   "Opens and hides Opensky from any app.": "在任何应用中打开或隐藏 Opensky。",
-  "What you can say": "你可以说什么",
-  "Quick commands that skip your AI": "无需 AI 的快捷指令",
   Instructions: "指令",
-  "How Opensky should work with you": "Opensky 应如何配合你",
-  "Pause when I move the mouse": "移动鼠标时暂停",
   Easily: "灵敏",
   Less: "迟缓",
-  "Slower mouse": "放慢鼠标",
-  "So you can follow along": "方便你看清操作",
   "Share button names": "共享按钮名称",
   "Helps your AI find things. Names can include private text.":
     "帮助 AI 找到内容。名称可能包含私人文字。",
   Updates: "更新",
-  "Set up again": "重新设置",
   "These happen right away, without your AI.": "这些会立即执行，无需 AI。",
   "For example: use metric units, and keep emails short.":
     "例如：使用公制单位，邮件尽量简短。",
@@ -1310,27 +1249,22 @@ const simplifiedChinese = {
   "Waiting for you": "等待你的回应",
   "Scroll to the end first": "请先滚动到末尾",
   "Starting voice…": "正在启动语音识别…",
-
   "Part of Opensky’s voice is missing. Install Opensky again to use it. You can still type.":
     "Opensky 的语音识别组件不完整。要使用语音，请重新安装 Opensky。仍可输入文字。",
   "Voice couldn’t start. Try again, or reopen Opensky. You can still type.":
     "无法启动语音识别。请重试或重新打开 Opensky。仍可输入文字。",
   "Voice stopped unexpectedly. Try again.": "语音识别意外停止。请重试。",
   "Choose TrustedRouter for this key.": "要使用此密钥，请选择 TrustedRouter。",
-
   "Try scroll, screenshot, open or label.":
     "请使用 scroll、screenshot、open 或 label。",
   "Paused · The target changed. Ask again.":
     "已暂停 · 目标已改变，请重新发出指令。",
-
   "Focus a window before opening Opensky.":
     "打开 Opensky 前，请先选中目标窗口。",
-
   "Use one active display on niri or Sway.":
     "在 niri 或 Sway 中，请只启用一台显示器。",
   "Check your niri or Sway session.": "请检查 niri 或 Sway 会话。",
   "Cannot read the Wayland session.": "无法读取 Wayland 会话。",
-
   "Display changed. Ask again.": "显示设置已更改。请重新发出指令。",
   Marked: "已标记",
   "Say or type “click 1” or “hide numbers”.":
@@ -1341,19 +1275,14 @@ const simplifiedChinese = {
   "No supported controls found in the active window.":
     "当前窗口中没有找到支持的控件。",
   "Stop live sharing before showing numbers.": "请先停止实时共享，再显示编号。",
-
   Language: "语言",
-
   "OpenAI-compatible API": "兼容 OpenAI 的 API",
-
   "These steps came back as text and didn’t run. Choose a model that supports native tool calls.":
     "模型以文本形式返回了这些步骤，因此未执行。请选择原生支持工具调用的模型。",
-
   "Allow Accessibility to click and type.":
     "请授予“辅助功能”权限，以便点击和输入。",
   "Standard apps only. Windows protects elevated windows.":
     "Windows 会保护管理员窗口，仅可控制普通应用。",
-
   "Hyprland tools found. Use one display.":
     "已找到 Hyprland 工具。请仅使用一台显示器。",
   "X11 input via xdotool.": "通过 xdotool 在 X11 中输入。",
@@ -1363,41 +1292,29 @@ const simplifiedChinese = {
   Command: "指令",
   Settings: "设置",
   Stop: "停止",
-
   Model: "模型",
-
   Microphone: "麦克风",
-
   Continue: "继续",
-
   "Start listening": "开始聆听",
-
   Cancel: "取消",
-
   "whisper-server at {url} timed out. Wait for the model to load, then refresh.":
     "本机 whisper-server（{url}）响应超时。请等待模型加载完成后再刷新。",
   "Cannot reach whisper-server at {url}. Start it on this computer. You can still type.":
     "无法连接本机的 whisper-server（{url}）。请先在这台电脑上启动服务。仍可输入文字。",
   "The service at {url} did not report ready. Check the whisper-server port and model.":
     "本机服务（{url}）未报告就绪状态。请检查 whisper-server 的端口和模型。",
-
   "Choose a model first.": "请先选择模型。",
-
   Listening: "正在聆听",
-  Working: "正在处理",
-
   "Quit Opensky": "退出 Opensky",
   "Opensky · Sharing screen and microphone": "Opensky · 正在共享屏幕和麦克风",
   "Opensky · Listening": "Opensky · 正在聆听",
   "Opensky · Working": "Opensky · 正在处理",
   "Listening…": "正在聆听…",
-
   "Whisper didn’t recognize a command. Try again or type it.":
     "Whisper 未能识别指令。请再说一次或输入指令。",
   Done: "已完成",
   "Screenshot copied": "已复制截图",
   "Connecting to ChatGPT…": "正在连接 ChatGPT…",
-
   "The Gemini Live connection was refused. Check your network or proxy settings.":
     "连接 Gemini Live 的请求被拒绝。请检查网络或代理设置。",
   "Could not reach Gemini Live. Check your network or proxy settings.":
@@ -1437,10 +1354,8 @@ const simplifiedChinese = {
   "OpenAI rate limit or quota reached. Check your usage and try again.":
     "已达到 OpenAI 的速率限制或额度上限。请检查用量后重试。",
   "OpenAI Realtime refused the connection.": "OpenAI Realtime 拒绝了连接。",
-
   "Enter a base URL like https://gateway.example.com/v1 without credentials, a query or a fragment.":
     "请输入类似 https://gateway.example.com/v1 的基础 URL，不要包含凭据、查询参数或片段。",
-
   "Enter the base URL without repeated /chat/completions paths.":
     "请输入基础 URL，避免重复添加 /chat/completions 路径。",
   "Install a local vision model in Ollama.": "请在 Ollama 中安装本地视觉模型。",
@@ -1449,9 +1364,7 @@ const simplifiedChinese = {
   "This Studio model can’t see the screen. For Qwen4, choose 10 GB Memory Saver or turn it off.":
     "此 Studio 模型无法查看屏幕。使用 Qwen4 时，请将 Memory Saver 设为 10 GB 或将其关闭。",
   "Looking…": "正在查找…",
-
   "Paused · You took control": "已暂停 · 你已接管操作",
-
   Later: "稍后",
   OK: "确定",
   "Checking for updates…": "正在检查更新…",
@@ -1468,30 +1381,25 @@ const simplifiedChinese = {
   "Download update": "下载更新",
   "View release": "查看版本",
   "Update downloaded": "更新已下载",
-
   "Opensky {version} is ready": "Opensky {version} 已准备就绪",
-
   "A session is active": "会话正在进行中",
   "Stop the session before restarting.": "请先停止会话，再重启。",
   "Couldn’t complete the update": "无法完成更新",
   "Check your connection or download a release from GitHub.":
     "请检查网络连接，或从 GitHub 下载发布版本。",
   "View releases": "查看所有版本",
-
   "Unknown connection.": "未知的连接方式。",
   "Use a locally installed model.": "请使用本机已安装的模型。",
   "Select a supported Gemini Live model.": "请选择受支持的 Gemini Live 模型。",
   "The environment key is active.": "正在使用环境变量中的密钥。",
   "Choose Vercel AI Gateway for this key.":
     "要使用此密钥，请选择 Vercel AI Gateway。",
-
   "Use a Vercel AI Gateway API key.": "请使用 Vercel AI Gateway 的 API 密钥。",
   "Choose OpenRouter for this key.": "要使用此密钥，请选择 OpenRouter。",
   "Use an OpenRouter key beginning with sk-or-.":
     "请使用以 sk-or- 开头的 OpenRouter 密钥。",
   "Use a Gemini API key from Google AI Studio.":
     "请使用在 Google AI Studio 获取的 Gemini API 密钥。",
-
   "Unlock the system key store or set both OPENSKY_CUSTOM_BASE_URL and OPENSKY_CUSTOM_API_KEY.":
     "请解锁系统密钥库，或同时设置 OPENSKY_CUSTOM_BASE_URL 和 OPENSKY_CUSTOM_API_KEY。",
   "Unexpected sign-in location.": "登录地址异常。",
@@ -1502,14 +1410,39 @@ const simplifiedChinese = {
     "这台 Mac 的策略限制了麦克风访问。",
   "Turn on Opensky in System Settings → Privacy & Security → Microphone. Then quit and reopen Opensky.":
     "请在“系统设置 → 隐私与安全性 → 麦克风”中启用 Opensky，然后退出并重新打开 Opensky。",
-
   "Choose a connection in Settings and save before sharing your screen.":
     "请先在设置中选择连接方式并保存，再共享屏幕。",
-
   "Local Whisper took more than {seconds} seconds. Try a shorter command or a smaller Whisper model.":
     "本地 Whisper 超过 {seconds} 秒未完成识别。请缩短指令或换用更小的 Whisper 模型。",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
     "本地模型超过 {seconds} 秒未回复。请换用更小的模型或缩短请求。",
+  "Moving…": "正在移动…",
+  "Clicking…": "正在点击…",
+  "Typing…": "正在输入…",
+  "Pressing…": "正在按键…",
+  "Scrolling…": "正在滚动…",
+  "Capturing…": "正在截屏…",
+  "Recording…": "正在录制…",
+  "Thinking…": "正在思考…",
+  "Working…": "正在处理…",
+  "Connecting…": "正在连接…",
+  "Answering…": "正在回答…",
+  Completed: "已完成",
+  AI: "AI",
+  "Via {service}": "通过 {service}",
+  "Needs attention": "需要处理",
+  "All enabled": "全部已启用",
+  "Show in": "显示位置",
+  "Uses more quota": "消耗更多额度",
+  "Auto-listen on open": "打开时自动聆听",
+  "Sensitive actions": "敏感操作",
+  "Every action": "每一步操作",
+  "Approve each step.": "每一步都需确认。",
+  Commands: "快捷命令",
+  "Run locally without AI": "无需 AI，本地运行",
+  "Mouse takeover": "鼠标接管",
+  "Slow pointer": "放慢指针",
+  "Run setup": "重新设置",
 };
 
 const traditionalChinese = {
@@ -1652,16 +1585,6 @@ const traditionalChinese = {
   Restart: "重新啟動",
   "Setup isn’t finished": "設定尚未完成",
   "Some access is off": "部分權限未開啟",
-  "Moving the mouse": "正在移動滑鼠",
-  Clicking: "正在點按",
-  Typing: "正在輸入",
-  "Pressing keys": "正在按鍵",
-  Scrolling: "正在捲動",
-  "Taking a screenshot": "正在截圖",
-  Recording: "正在錄製",
-  Thinking: "正在思考",
-  "Checking the result": "正在檢查結果",
-  "Connecting to ChatGPT": "正在連接到 ChatGPT",
   "There isn’t enough free space for the ChatGPT connector.":
     "可用空間不足，無法安裝 ChatGPT 連接器。",
   "The ChatGPT connector didn’t arrive intact, so Opensky threw it away. Try again.":
@@ -1813,7 +1736,6 @@ const traditionalChinese = {
   Send: "傳送",
   "That didn’t work": "沒有成功",
   "Recording, {now} of {total}": "正在錄製，{now} / {total}",
-  Answering: "正在回答",
   "Press + below the list, then choose Opensky. Finder shows where it is.":
     "按一下列表下方的 +，然後選擇 Opensky。Finder 會顯示它的位置。",
   "Drag Opensky into the list": "將 Opensky 拖到列表中",
@@ -1844,7 +1766,6 @@ const traditionalChinese = {
   "Voice couldn’t start": "無法啟動語音",
   "Type instead": "改用鍵盤輸入",
   "Try again": "重試",
-  "Looking at your screen": "正在查看你的螢幕",
   "Couldn’t find that on your screen.": "在螢幕上找不到它。",
   "Ask Opensky": "詢問 Opensky",
   "Stop listening": "停止聆聽",
@@ -1871,17 +1792,11 @@ const traditionalChinese = {
   "On {computer}": "在{computer}上執行",
   "Key from {variable}": "使用 {variable} 中的金鑰",
   "Key saved on {computer}": "金鑰已儲存在{computer}上",
-  "Your AI": "你的 AI",
   Voice: "語音",
-  "Heard by {service}": "由 {service} 聆聽",
-  "Turned into text on {computer}": "在{computer}上轉成文字",
   "Ask before": "操作前詢問",
   Access: "權限",
-  "Something is off": "有項目未開啟",
-  "Everything is on": "全部已開啟",
   Shortcut: "快速鍵",
   "Not set": "未設定",
-  "Show Opensky in": "Opensky 顯示在",
   Both: "兩者",
   "Open at login": "登入時開啟",
   More: "更多",
@@ -1892,7 +1807,6 @@ const traditionalChinese = {
   Suggested: "建議",
   "More models": "更多模型",
   Speed: "速度",
-  "Fast uses more of your plan": "「快速」會消耗更多方案用量",
   Normal: "標準",
   Fast: "快速",
   "Live conversation": "即時對話",
@@ -1913,9 +1827,6 @@ const traditionalChinese = {
   "On your network or online": "在你的網路中或線上",
   "Your current AI stays connected until the new one works.":
     "新 AI 可用之前，目前的 AI 會保持連接。",
-  "Say it instead of typing": "用說話代替打字",
-  "You can still type": "你仍可以打字",
-  "Start listening when Opensky opens": "開啟 Opensky 時開始聆聽",
   "{service} hears you directly while you talk.":
     "說話時，{service} 會直接聽到你的聲音。",
   "Speech is turned into text on {computer}. The sound is never saved or sent.":
@@ -1927,11 +1838,7 @@ const traditionalChinese = {
   "No language with that name.": "沒有這個名稱的語言。",
   "Moving, sending, buying, deleting or recording.":
     "移動、傳送、購買、刪除或錄製時。",
-  "Moving, sending, buying, deleting": "移動、傳送、購買、刪除",
-  "Every click and keystroke": "每次點按和按鍵",
-  "Slower. You approve each step.": "較慢。每一步都由你核准。",
   Never: "永不",
-  "Never asks": "永不詢問",
   "Clicks and typing": "點按和輸入操作",
   "Opensky acts without checking with you.": "Opensky 會直接操作，不再詢問。",
   "A wrong click could send, buy or delete something. Stop still works at any time.":
@@ -1945,20 +1852,13 @@ const traditionalChinese = {
     "你的桌面不允許應用程式設定快速鍵。請在鍵盤設定中加入開啟 Opensky 的快速鍵。",
   "Opens and hides Opensky from any app.":
     "在任何應用程式中開啟或隱藏 Opensky。",
-  "What you can say": "你可以說什麼",
-  "Quick commands that skip your AI": "不需 AI 的快速指令",
   Instructions: "指示",
-  "How Opensky should work with you": "Opensky 應如何配合你",
-  "Pause when I move the mouse": "移動滑鼠時暫停",
   Easily: "靈敏",
   Less: "遲緩",
-  "Slower mouse": "放慢滑鼠",
-  "So you can follow along": "方便你看清操作",
   "Share button names": "分享按鈕名稱",
   "Helps your AI find things. Names can include private text.":
     "協助 AI 找到內容。名稱可能包含私人文字。",
   Updates: "更新",
-  "Set up again": "重新設定",
   "These happen right away, without your AI.": "這些會立即執行，不需 AI。",
   "For example: use metric units, and keep emails short.":
     "例如：使用公制單位，電子郵件盡量簡短。",
@@ -2071,27 +1971,22 @@ const traditionalChinese = {
   "Waiting for you": "正在等你回應",
   "Scroll to the end first": "請先捲動到最後",
   "Starting voice…": "正在啟動語音辨識…",
-
   "Part of Opensky’s voice is missing. Install Opensky again to use it. You can still type.":
     "Opensky 的語音辨識元件不完整。若要使用語音，請重新安裝 Opensky。仍可輸入文字。",
   "Voice couldn’t start. Try again, or reopen Opensky. You can still type.":
     "無法啟動語音辨識。請再試一次或重新開啟 Opensky。仍可輸入文字。",
   "Voice stopped unexpectedly. Try again.": "語音辨識意外停止。請再試一次。",
   "Choose TrustedRouter for this key.": "要使用此金鑰，請選擇 TrustedRouter。",
-
   "Try scroll, screenshot, open or label.":
     "請使用 scroll、screenshot、open 或 label。",
   "Paused · The target changed. Ask again.":
     "已暫停 · 目標已變更，請重新發出指令。",
-
   "Focus a window before opening Opensky.":
     "開啟 Opensky 前，請先選取目標視窗。",
-
   "Use one active display on niri or Sway.":
     "在 niri 或 Sway 中，請只啟用一台顯示器。",
   "Check your niri or Sway session.": "請檢查 niri 或 Sway 工作階段。",
   "Cannot read the Wayland session.": "無法讀取 Wayland 工作階段。",
-
   "Display changed. Ask again.": "顯示設定已變更。請重新下達指令。",
   Marked: "已標記",
   "Say or type “click 1” or “hide numbers”.":
@@ -2102,19 +1997,14 @@ const traditionalChinese = {
   "No supported controls found in the active window.":
     "目前的視窗中找不到支援的控制項。",
   "Stop live sharing before showing numbers.": "請先停止即時分享，再顯示編號。",
-
   Language: "語言",
-
   "OpenAI-compatible API": "相容於 OpenAI 的 API",
-
   "These steps came back as text and didn’t run. Choose a model that supports native tool calls.":
     "模型以文字形式傳回這些步驟，因此未執行。請選擇原生支援工具呼叫的模型。",
-
   "Allow Accessibility to click and type.":
     "請授予「輔助使用」權限，以便點按和輸入。",
   "Standard apps only. Windows protects elevated windows.":
     "Windows 會保護系統管理員視窗，只能控制一般應用程式。",
-
   "Hyprland tools found. Use one display.":
     "已找到 Hyprland 工具。請只使用一台顯示器。",
   "X11 input via xdotool.": "透過 xdotool 在 X11 中輸入。",
@@ -2124,41 +2014,29 @@ const traditionalChinese = {
   Command: "指令",
   Settings: "設定",
   Stop: "停止",
-
   Model: "模型",
-
   Microphone: "麥克風",
-
   Continue: "繼續",
-
   "Start listening": "開始聆聽",
-
   Cancel: "取消",
-
   "whisper-server at {url} timed out. Wait for the model to load, then refresh.":
     "本機 whisper-server（{url}）回應逾時。請等模型載入完成後再重新整理。",
   "Cannot reach whisper-server at {url}. Start it on this computer. You can still type.":
     "無法連線至本機的 whisper-server（{url}）。請先在這台電腦上啟動服務。仍可輸入文字。",
   "The service at {url} did not report ready. Check the whisper-server port and model.":
     "本機服務（{url}）未回報就緒狀態。請檢查 whisper-server 的連接埠和模型。",
-
   "Choose a model first.": "請先選擇模型。",
-
   Listening: "正在聆聽",
-  Working: "正在處理",
-
   "Quit Opensky": "結束 Opensky",
   "Opensky · Sharing screen and microphone": "Opensky · 正在分享螢幕與麥克風",
   "Opensky · Listening": "Opensky · 正在聆聽",
   "Opensky · Working": "Opensky · 正在處理",
   "Listening…": "正在聆聽…",
-
   "Whisper didn’t recognize a command. Try again or type it.":
     "Whisper 無法辨識指令。請再說一次或輸入指令。",
   Done: "已完成",
   "Screenshot copied": "已複製螢幕截圖",
   "Connecting to ChatGPT…": "正在連線至 ChatGPT…",
-
   "The Gemini Live connection was refused. Check your network or proxy settings.":
     "連線至 Gemini Live 的要求遭拒。請檢查網路或 Proxy 設定。",
   "Could not reach Gemini Live. Check your network or proxy settings.":
@@ -2198,10 +2076,8 @@ const traditionalChinese = {
   "OpenAI rate limit or quota reached. Check your usage and try again.":
     "已達到 OpenAI 的速率限制或額度上限。請檢查用量後再試。",
   "OpenAI Realtime refused the connection.": "OpenAI Realtime 拒絕了連線。",
-
   "Enter a base URL like https://gateway.example.com/v1 without credentials, a query or a fragment.":
     "請輸入類似 https://gateway.example.com/v1 的基底網址，請勿包含認證資訊、查詢參數或片段。",
-
   "Enter the base URL without repeated /chat/completions paths.":
     "請輸入基底網址，避免重複加入 /chat/completions 路徑。",
   "Install a local vision model in Ollama.": "請在 Ollama 安裝本機視覺模型。",
@@ -2210,9 +2086,7 @@ const traditionalChinese = {
   "This Studio model can’t see the screen. For Qwen4, choose 10 GB Memory Saver or turn it off.":
     "此 Studio 模型無法檢視螢幕。使用 Qwen4 時，請將 Memory Saver 設為 10 GB 或將其關閉。",
   "Looking…": "正在尋找…",
-
   "Paused · You took control": "已暫停 · 你已接手操作",
-
   Later: "稍後",
   OK: "確定",
   "Checking for updates…": "正在檢查更新…",
@@ -2229,30 +2103,25 @@ const traditionalChinese = {
   "Download update": "下載更新",
   "View release": "檢視版本",
   "Update downloaded": "更新已下載",
-
   "Opensky {version} is ready": "Opensky {version} 已準備就緒",
-
   "A session is active": "工作階段正在進行中",
   "Stop the session before restarting.": "請先停止工作階段，再重新啟動。",
   "Couldn’t complete the update": "無法完成更新",
   "Check your connection or download a release from GitHub.":
     "請檢查網路連線，或從 GitHub 下載發行版本。",
   "View releases": "檢視所有版本",
-
   "Unknown connection.": "未知的連線方式。",
   "Use a locally installed model.": "請使用本機已安裝的模型。",
   "Select a supported Gemini Live model.": "請選擇支援的 Gemini Live 模型。",
   "The environment key is active.": "正在使用環境變數中的金鑰。",
   "Choose Vercel AI Gateway for this key.":
     "若要使用此金鑰，請選擇 Vercel AI Gateway。",
-
   "Use a Vercel AI Gateway API key.": "請使用 Vercel AI Gateway 的 API 金鑰。",
   "Choose OpenRouter for this key.": "若要使用此金鑰，請選擇 OpenRouter。",
   "Use an OpenRouter key beginning with sk-or-.":
     "請使用以 sk-or- 開頭的 OpenRouter 金鑰。",
   "Use a Gemini API key from Google AI Studio.":
     "請使用從 Google AI Studio 取得的 Gemini API 金鑰。",
-
   "Unlock the system key store or set both OPENSKY_CUSTOM_BASE_URL and OPENSKY_CUSTOM_API_KEY.":
     "請解鎖系統金鑰庫，或同時設定 OPENSKY_CUSTOM_BASE_URL 和 OPENSKY_CUSTOM_API_KEY。",
   "Unexpected sign-in location.": "登入網址異常。",
@@ -2263,14 +2132,39 @@ const traditionalChinese = {
     "這部 Mac 的政策限制了麥克風存取權限。",
   "Turn on Opensky in System Settings → Privacy & Security → Microphone. Then quit and reopen Opensky.":
     "請在「系統設定 → 隱私權與安全性 → 麥克風」中開啟 Opensky，然後結束並重新開啟 Opensky。",
-
   "Choose a connection in Settings and save before sharing your screen.":
     "請先在設定中選擇連線方式並儲存，再分享螢幕。",
-
   "Local Whisper took more than {seconds} seconds. Try a shorter command or a smaller Whisper model.":
     "本機 Whisper 超過 {seconds} 秒仍未完成辨識。請縮短指令或改用較小的 Whisper 模型。",
   "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
     "本機模型超過 {seconds} 秒仍未回覆。請改用較小的模型或縮短請求。",
+  "Moving…": "正在移動…",
+  "Clicking…": "正在點擊…",
+  "Typing…": "正在輸入…",
+  "Pressing…": "正在按鍵…",
+  "Scrolling…": "正在捲動…",
+  "Capturing…": "正在截圖…",
+  "Recording…": "正在錄製…",
+  "Thinking…": "正在思考…",
+  "Working…": "正在處理…",
+  "Connecting…": "正在連線…",
+  "Answering…": "正在回答…",
+  Completed: "已完成",
+  AI: "AI",
+  "Via {service}": "透過 {service}",
+  "Needs attention": "需要處理",
+  "All enabled": "全部已啟用",
+  "Show in": "顯示位置",
+  "Uses more quota": "消耗較多額度",
+  "Auto-listen on open": "開啟時自動聆聽",
+  "Sensitive actions": "敏感操作",
+  "Every action": "每一步操作",
+  "Approve each step.": "每一步都需確認。",
+  Commands: "快捷指令",
+  "Run locally without AI": "不經由 AI，本機執行",
+  "Mouse takeover": "滑鼠接管",
+  "Slow pointer": "放慢指標",
+  "Run setup": "重新設定",
 };
 
 const translations = {

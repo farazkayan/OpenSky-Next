@@ -244,7 +244,7 @@ test("malformed function_call arguments surface a clean tool error", async () =>
         ],
       },
     }),
-    /Expected 1–8 actions/,
+    /Expected at least one action/,
   );
 });
 

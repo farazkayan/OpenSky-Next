@@ -399,50 +399,33 @@ test("a fresh patch is checked at the raw click even if the app lacks controls",
   await assert.rejects(guard.recheck(result, click), /changed/);
   assert.deepEqual(events, ["ask"]);
 });
-test("no progress stops a dependent batch and blocks even a slightly shifted repeat of a native press", async () => {
+test("unchanged screen returns an observation without blocking follow-up actions", async () => {
   const { guard, events } = setup();
   await guard.observe("before");
   await guard.before(click, noop);
-  assert.match(
-    await guard.after(click, true),
-    /Remaining actions were skipped/,
-  );
+  const feedback = await guard.after(click, true);
+  assert.match(feedback, /No immediate visible change near the click/);
+  assert.doesNotMatch(feedback, /Remaining actions were skipped/);
   assert(guard.unverified);
-  await assert.rejects(
-    guard.before({ action: "press", text: "enter" }, noop),
-    /Waiting/,
-  );
+  // Follow-up actions are not blocked with Waiting or no-visible-effect errors.
+  await guard.before({ action: "press", text: "enter" }, noop);
   await guard.observe("before");
-  await assert.rejects(
-    guard.before({ ...click, x: 501 }, noop),
-    /no visible effect/,
-  );
-  assert.deepEqual(events, ["ask", "press"]);
+  await guard.before({ ...click, x: 501 }, noop);
+  assert.deepEqual(events, ["ask", "press", "ask", "ask", "press"]);
   guard.reset();
   assert.equal(guard.unverified, false);
 });
-test("an unverified coordinate click cannot cross a rounding boundary to retry", async () => {
+test("coordinate clicks remain allowed when screen is unchanged so the AI can decide next steps", async () => {
   const { guard, events } = setup({ snapshot: () => view() });
   const first = { ...click, x: 502, y: 502 };
   await guard.observe("before");
   await guard.before(first, noop);
   await guard.after(first, false);
   await guard.observe("before");
-  for (const point of [
-    { x: 503, y: 502 },
-    { x: 502, y: 503 },
-    { x: 498, y: 498 },
-  ]) {
-    await assert.rejects(
-      guard.before({ ...click, ...point }, noop),
-      /no visible effect/,
-    );
-  }
-  assert.deepEqual(events, ["ask"]);
-  await guard.before({ ...first, x: 507 }, noop);
+  await guard.before({ ...click, x: 503, y: 502 }, noop);
   assert.deepEqual(events, ["ask", "ask"]);
 });
-test("coordinate retry protection respects the gesture and ends with the command", async () => {
+test("coordinate clicks respect gestures and reset cleanly with the command", async () => {
   const { guard, events } = setup({ snapshot: () => view() });
   await guard.observe("before");
   await guard.before(click, noop);
@@ -454,17 +437,14 @@ test("coordinate retry protection respects the gesture and ends with the command
   await guard.before(click, noop);
   assert.deepEqual(events, ["ask", "ask", "ask"]);
 });
-test("an unverified positionless click cannot repeat while the screen is unchanged", async () => {
+test("positionless clicks return observations without throwing no visible effect", async () => {
   const { guard, events } = setup({ snapshot: () => view() });
   const bare = { action: "click" };
   await guard.observe("before");
   await guard.before(bare, noop);
-  await guard.after(bare, false);
+  assert.match(await guard.after(bare, false), /No immediate visible change/);
   await guard.observe("before");
-  await assert.rejects(guard.before(bare, noop), /no visible effect/);
-  assert.deepEqual(events, ["ask"]);
-  // A different gesture or a positioned click is still allowed.
-  await guard.before({ action: "right_click" }, noop);
+  await guard.before(bare, noop);
   assert.deepEqual(events, ["ask", "ask"]);
 });
 test("aborted or empty reads in before() never overwrite observation", async () => {
@@ -498,7 +478,7 @@ test("a late screen update is sampled once without sending more input", async ()
   assert.match(await guard.after(click, false), /screen changed/);
   assert.deepEqual(events, ["ask", "press", "ask", "press"]);
 });
-test("unrelated motion cannot confirm a click or unlock dependent input", async () => {
+test("unrelated motion reports unchanged click region without blocking subsequent steps", async () => {
   const { guard } = setup({ screen: ["before", "clock1", "clock2"] });
   await guard.observe("before");
   await guard.before(click, noop);
@@ -511,15 +491,13 @@ test("unrelated motion cannot confirm a click or unlock dependent input", async 
   };
   assert.match(
     await guard.after(click, true),
-    /near the click.*Remaining actions were skipped/,
+    /No immediate visible change near the click/,
   );
   assert.deepEqual(samples, ["clock1", "clock2"]);
   assert.equal(guard.takeFrame(), "clock2");
   assert.equal(guard.unverifiedClick, true);
-  await assert.rejects(
-    guard.before({ action: "press", text: "enter" }, noop),
-    /Waiting/,
-  );
+  guard.patchMatches = () => true;
+  await guard.before({ action: "press", text: "enter" }, noop);
   guard.reset();
   assert.equal(guard.unverifiedClick, false);
 });

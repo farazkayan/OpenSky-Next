@@ -135,7 +135,11 @@ function createRunner({
         continue;
       }
       if (a === "wait") {
-        await pause(400);
+        const total =
+          s.seconds == null
+            ? 400
+            : Math.min(5000, Math.max(100, Math.round(s.seconds * 1000)));
+        await pause(total);
         continue;
       }
       if (s.x != null && (a === "move" || pointerInput)) {

@@ -27,6 +27,7 @@ const aliases = {
   "default browser": "browser",
   "google chrome": "chrome",
   "microsoft edge": "edge",
+  "ms edge": "edge",
   "microsoft word": "word",
   "microsoft excel": "excel",
   "microsoft teams": "teams",
@@ -34,6 +35,7 @@ const aliases = {
   "vs code": "vscode",
   finder: "files",
   "file explorer": "files",
+  "windows explorer": "files",
   "system settings": "settings",
   "system preferences": "settings",
   "photo booth": "camera",
@@ -50,7 +52,7 @@ function appName(text) {
 }
 // Every desktop driver accepts these chords.
 const chordPattern =
-  "(?:(?:primary|ctrl|alt|shift|meta)\\s*\\+\\s*){0,4}(?:[a-z0-9,./=[\\]-]|space|enter|tab|escape|backspace|delete|home|end|left|right|up|down|pageup|pagedown)";
+  "(?:meta|(?:(?:primary|ctrl|alt|shift|meta)\\s*\\+\\s*){0,4}(?:[a-z0-9,./=[\\]-]|space|enter|tab|escape|backspace|delete|home|end|left|right|up|down|pageup|pagedown))";
 const chordOnly = new RegExp("^" + chordPattern + "$", "i");
 // Models and people spell the same keys many ways. Map every alias onto a
 // canonical chord the drivers and chordPattern already accept.
@@ -242,11 +244,11 @@ const actions = [
 ];
 const { effects } = require("./controls/cost");
 const number = { type: "number", minimum: 0, maximum: 1000 };
-const maxSteps = 8;
 const tool = {
   type: "function",
   name: "desktop",
-  description: `Perform 1–${maxSteps} ordered actions per call, including waits. All positions and dimensions use 0 to 1000 on each axis. Inspect the new screen before the next batch.`,
+  description:
+    "Perform one or more ordered actions per call, including waits. All positions and dimensions use 0 to 1000 on each axis. Inspect the new screen before the next batch.",
   parameters: {
     type: "object",
     required: ["steps"],
@@ -254,7 +256,6 @@ const tool = {
       steps: {
         type: "array",
         minItems: 1,
-        maxItems: maxSteps,
         items: {
           type: "object",
           required: ["action", "effect"],
@@ -290,10 +291,49 @@ const tool = {
     },
   },
 };
+const actionAliases = {
+  doubleclick: "double_click",
+  "double-click": "double_click",
+  "double click": "double_click",
+  rightclick: "right_click",
+  "right-click": "right_click",
+  "right click": "right_click",
+  copyregion: "copy_region",
+  "copy-region": "copy_region",
+  "copy region": "copy_region",
+  key: "press",
+  hotkey: "press",
+  shortcut: "press",
+  keypress: "press",
+  input: "type",
+  write: "type",
+  launch: "open",
+  sleep: "wait",
+  pause: "wait",
+};
+const numericString = /^-?\d+(?:\.\d+)?$/;
+function normalizeNumber(value) {
+  if (typeof value !== "string") return value;
+  const trimmed = value.trim();
+  return numericString.test(trimmed) ? Number(trimmed) : value;
+}
+function normalizeStep(step) {
+  if (!step || typeof step !== "object") return;
+  if (typeof step.action === "string") {
+    const raw = step.action.trim().toLowerCase().replace(/\s+/g, " ");
+    step.action = Object.hasOwn(actionAliases, raw) ? actionAliases[raw] : raw;
+  }
+  if (typeof step.effect === "string")
+    step.effect = step.effect.trim().toLowerCase();
+  for (const field of ["x", "y", "w", "h", "dy", "seconds"]) {
+    if (step[field] != null) step[field] = normalizeNumber(step[field]);
+  }
+}
 function validate(steps) {
-  if (!Array.isArray(steps) || !steps.length || steps.length > maxSteps)
-    throw Error(`Expected 1–${maxSteps} actions`);
+  if (!Array.isArray(steps) || !steps.length)
+    throw Error("Expected at least one action");
   for (const s of steps) {
+    normalizeStep(s);
     if (!s || !actions.includes(s.action)) throw Error("Unsupported action");
     const { action: a, x, y, w, h } = s;
     if (
@@ -317,6 +357,12 @@ function validate(steps) {
       (!Number.isInteger(s.seconds) || s.seconds < 1 || s.seconds > 15)
     )
       throw Error("Record 1–15 seconds");
+    if (
+      a === "wait" &&
+      s.seconds != null &&
+      (!Number.isFinite(s.seconds) || s.seconds <= 0 || s.seconds > 5)
+    )
+      throw Error("Wait 0.1–5 seconds");
     if (
       ["move", "label", "line", "box", "copy_region"].includes(a) ||
       x != null ||
@@ -344,7 +390,8 @@ module.exports = {
   LocalCommands,
   programs,
   folders,
+  actions,
+  appNames,
   validate,
   tool,
-  maxSteps,
 };

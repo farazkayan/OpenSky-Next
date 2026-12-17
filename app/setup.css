@@ -18,15 +18,15 @@
 }
 #scrim {
   background: linear-gradient(
-    transparent 45%,
-    color-mix(in srgb, var(--color-surface-bottom) 78%, transparent) 88%
+    transparent 38%,
+    color-mix(in srgb, var(--color-surface-bottom) 82%, transparent) 90%
   );
   inset: 0;
   position: absolute;
   transition: opacity var(--motion-arrive);
 }
 .bright #scrim {
-  opacity: 0;
+  opacity: 0.85;
 }
 #win::after {
   border-radius: inherit;
@@ -46,20 +46,24 @@
   -webkit-app-region: no-drag;
   background: var(--color-fill);
   border-radius: 50%;
+  color: var(--color-text-2);
   display: grid;
   height: 24px;
   left: 15px;
   place-items: center;
   position: absolute;
   top: 15px;
+  transition:
+    background var(--motion-quick),
+    color var(--motion-quick);
   width: 24px;
 }
 #close svg {
-  opacity: 0.85;
-  width: 14px;
+  width: 13px;
 }
 #close:hover {
   background: var(--color-fill-hover);
+  color: var(--color-text);
 }
 .win #close {
   background: none;
@@ -74,55 +78,57 @@
   background: var(--color-fill-hover);
 }
 
-/* Altimeter */
+/* Progress rail */
 #rail {
   height: 368px;
   left: 20px;
   pointer-events: none;
   position: absolute;
   top: 112px;
-  width: 20px;
+  width: 18px;
 }
 #rail i {
-  background: var(--color-primary);
-  height: 1.5px;
+  background: var(--color-text-3);
+  height: 1px;
   left: 0;
-  opacity: 0.3;
+  opacity: 0.24;
   position: absolute;
-  width: 7px;
+  width: 6px;
 }
 #rail .tall {
-  opacity: 0.6;
-  width: 13px;
+  opacity: 0.48;
+  width: 11px;
 }
 #rail .done {
-  opacity: 1;
+  background: var(--color-text);
+  opacity: 0.82;
 }
 #rail #needle {
-  height: 2.5px;
+  background: var(--color-accent);
+  height: 2px;
   opacity: 1;
   transition: top var(--motion-climb) var(--ease-out);
-  width: 20px;
+  width: 18px;
 }
 
 /* Words arrive one after the other, heading first. */
 @keyframes arrive {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(10px);
   }
 }
 .in {
   animation: arrive var(--motion-arrive) var(--ease-out) both;
 }
 .d1 {
-  animation-delay: 70ms;
+  animation-delay: 40ms;
 }
 .d2 {
-  animation-delay: 140ms;
+  animation-delay: 80ms;
 }
 .d3 {
-  animation-delay: 210ms;
+  animation-delay: 120ms;
 }
 /* Focus moves here so screen readers say where you are. It isn't a control,
    so nothing is drawn around it. */
@@ -132,40 +138,40 @@ h1:focus-visible {
 }
 h1 {
   font-size: var(--size-display);
-  font-weight: 640;
-  letter-spacing: -0.026em;
-  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.024em;
+  line-height: 1.15;
   text-wrap: balance;
 }
 .sub {
   color: var(--color-text-2);
   font-size: var(--size-lead);
-  line-height: 1.45;
-  margin-top: 10px;
-  max-width: 30em;
+  line-height: 1.48;
+  margin-top: 8px;
+  max-width: 34em;
   text-wrap: pretty;
 }
 .copy {
-  bottom: 92px;
-  left: 72px;
+  bottom: 88px;
+  left: 68px;
   position: absolute;
   right: 40px;
 }
 .copy.top {
   bottom: auto;
-  top: 56px;
+  top: 52px;
 }
 .bright .copy h1 {
-  color: var(--color-on-light);
+  color: var(--color-text);
 }
 .bright .copy .sub {
-  color: var(--color-on-light-2);
+  color: var(--color-text-2);
 }
 .foot {
   align-items: center;
   bottom: 24px;
   display: flex;
-  gap: 22px;
+  gap: 18px;
   left: 20px;
   position: absolute;
   right: 28px;
@@ -174,203 +180,217 @@ h1 {
   flex: 1;
 }
 .foot .btn {
-  box-shadow: 0 10px 26px -10px var(--color-glow);
-  font-size: var(--size-body);
-  min-height: 42px;
-  padding: 8px 22px;
-}
-.foot .btn:disabled {
-  box-shadow: none;
+  font-size: var(--size-label);
+  min-height: 36px;
+  padding: 7px 18px;
 }
 .bright .foot .btn.pri {
   background: var(--color-accent);
   color: var(--color-text);
 }
 .rnd.back {
-  height: 38px;
-  width: 38px;
+  background: var(--color-fill);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  height: 34px;
+  width: 34px;
+}
+.rnd.back:hover {
+  background: var(--color-fill-hover);
 }
 .rnd.back svg {
-  width: 18px;
+  width: 16px;
 }
 .win .rnd.back {
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
 }
 .bright .rnd.back {
-  background: color-mix(in srgb, var(--color-on-light) 12%, transparent);
-  color: var(--color-on-light);
+  background: var(--color-fill);
+  color: var(--color-text-2);
+}
+.bright .rnd.back:hover {
+  color: var(--color-text);
 }
 .stage {
   display: grid;
   height: 332px;
-  left: 72px;
+  left: 68px;
   place-items: center;
   position: absolute;
   right: 40px;
-  top: 50px;
+  top: 48px;
 }
 
 /* The bar, as it looks on the desktop */
 .sample {
   align-items: center;
   border-radius: var(--radius-sheet);
+  box-shadow:
+    inset 0 0 0 1px var(--color-line),
+    0 20px 44px -16px var(--color-shadow);
   display: flex;
-  gap: 9px;
-  height: 46px;
-  padding: 0 8px 0 9px;
-  width: 372px;
+  gap: 8px;
+  height: 44px;
+  padding: 0 7px 0 8px;
+  width: 364px;
 }
 .sample img {
   border-radius: var(--radius-small);
-  height: 30px;
-  width: 30px;
+  height: 24px;
+  width: 24px;
 }
 .sample span {
   flex: 1;
-  font-size: var(--size-body);
+  font-size: var(--size-label);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .sample canvas {
-  height: 26px;
-  width: 64px;
+  height: 24px;
+  width: 60px;
 }
 
 /* Microphone */
 .micbig {
-  animation: call 2.2s ease-out infinite;
-  background: linear-gradient(
-    160deg,
-    var(--color-ice),
-    var(--color-sky) 55%,
-    var(--color-indigo)
-  );
+  animation: call 2.4s ease-out infinite;
+  background: var(--color-accent);
   border-radius: 50%;
+  color: var(--color-text);
   display: grid;
-  height: 112px;
+  height: 88px;
   place-items: center;
   position: relative;
-  transition: transform var(--motion-quick) var(--ease-out);
-  width: 112px;
+  transition:
+    background var(--motion-quick),
+    transform var(--motion-quick) var(--ease-out);
+  width: 88px;
 }
 .micbig:hover {
-  transform: scale(1.05);
+  background: color-mix(in srgb, var(--color-accent) 88%, var(--color-primary));
+  transform: scale(1.03);
 }
 .micbig svg {
-  width: 46px;
+  width: 36px;
 }
 @keyframes call {
   from {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-ice) 50%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 42%, transparent);
   }
   70%,
   to {
-    box-shadow: 0 0 0 46px transparent;
+    box-shadow: 0 0 0 22px transparent;
   }
 }
 .micbig.no {
   animation: none;
   background: var(--color-off);
-  box-shadow: 0 0 0 12px var(--color-fill);
+  box-shadow: 0 0 0 8px var(--color-fill);
 }
 .micbig.no::after {
   background: var(--color-primary);
   border-radius: var(--radius-small);
-  box-shadow: 0 0 0 4px var(--color-off);
+  box-shadow: 0 0 0 3px var(--color-off);
   content: "";
-  height: 5px;
+  height: 4px;
   position: absolute;
   transform: rotate(45deg);
-  width: 62px;
+  width: 48px;
 }
 
 /* Things to say */
 .paper {
-  background: var(--color-primary);
-  border-radius: var(--radius-tile);
-  box-shadow: 0 30px 60px -20px var(--color-shadow);
-  color: var(--color-on-light);
+  background: var(--color-surface-solid);
+  border-radius: var(--radius-card);
+  box-shadow:
+    inset 0 0 0 1px var(--color-line),
+    0 24px 48px -20px var(--color-shadow);
+  color: var(--color-text);
   display: block;
   overflow: hidden;
+  width: 100%;
 }
 .paper h2 {
-  border-bottom: 1px solid
-    color-mix(in srgb, var(--color-on-light) 10%, transparent);
-  font-size: var(--size-lead);
-  font-weight: 640;
-  padding: 13px 20px;
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-text-2);
+  font-size: var(--size-caption);
+  font-weight: 560;
+  padding: 11px 18px;
 }
 .paper .roll {
-  height: 282px;
+  height: 280px;
   overflow: hidden;
 }
 .paper .roll > div {
-  transition: transform 1s cubic-bezier(0.4, 0, 0.15, 1);
+  transition: transform 0.8s var(--ease-out);
 }
 .say {
   align-items: center;
+  border-bottom: 1px solid var(--color-line);
   display: flex;
-  gap: 18px;
-  padding: 13px 20px;
+  gap: 16px;
+  padding: 12px 18px;
 }
 .say svg {
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-small);
+  box-shadow: inset 0 0 0 1px var(--color-line);
   flex: none;
-  height: 72px;
-  width: 118px;
+  height: 68px;
+  width: 112px;
 }
 .say b {
-  font-size: var(--size-lead);
-  letter-spacing: -0.01em;
+  font-size: var(--size-body);
+  font-weight: 560;
+  letter-spacing: -0.008em;
 }
 .say p {
-  color: var(--color-on-light-2);
+  color: var(--color-text-2);
   font-size: var(--size-caption);
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 /* Four ways to connect an AI */
 .ways {
   display: grid;
-  gap: 12px;
-  grid-template-columns: 1.12fr 1fr;
+  gap: 10px;
+  grid-template-columns: 1.08fr 1fr;
   grid-template-rows: repeat(3, 1fr);
-  height: 322px;
-  left: 72px;
+  height: 320px;
+  left: 68px;
   position: absolute;
   right: 40px;
-  top: 172px;
+  top: 152px;
 }
 .way {
   align-items: center;
-  background: color-mix(in srgb, var(--color-surface-solid) 76%, transparent);
+  background: color-mix(in srgb, var(--color-surface-solid) 92%, transparent);
   border-radius: var(--radius-card);
   box-shadow: inset 0 0 0 1px var(--color-line);
   display: flex;
-  gap: 16px;
-  padding: 12px 18px;
+  gap: 14px;
+  padding: 12px 16px;
   text-align: left;
   transition:
-    box-shadow var(--motion-quick),
-    transform var(--motion-quick) var(--ease-out);
+    background var(--motion-quick),
+    box-shadow var(--motion-quick);
 }
 .way:hover {
-  box-shadow:
-    inset 0 0 0 1.5px var(--color-ice),
-    0 26px 44px -18px var(--color-shadow);
-  transform: translateY(-3px);
+  background: var(--color-fill);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--color-accent) 65%, var(--color-line));
 }
 .way svg {
-  color: var(--color-ice);
+  color: var(--color-text-2);
   flex: none;
-  width: 26px;
+  width: 22px;
+}
+.way:hover svg {
+  color: var(--color-text);
 }
 .way strong {
   display: block;
   font-size: var(--size-heading);
-  font-weight: 630;
-  letter-spacing: -0.015em;
+  font-weight: 580;
+  letter-spacing: -0.012em;
   line-height: 1.25;
 }
 .way small {
@@ -382,203 +402,231 @@ h1 {
 }
 .way.big {
   align-items: flex-start;
-  background: linear-gradient(
-    165deg,
-    var(--color-sky),
-    var(--color-accent) 55%,
-    var(--color-indigo)
+  background: color-mix(
+    in srgb,
+    var(--color-accent) 14%,
+    var(--color-surface-solid)
   );
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--color-accent) 44%, var(--color-line));
   flex-direction: column;
   grid-row: 1 / 4;
-  padding: 26px;
+  padding: 22px;
+  position: relative;
+}
+.way.big:hover {
+  background: color-mix(
+    in srgb,
+    var(--color-accent) 20%,
+    var(--color-surface-solid)
+  );
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--color-accent) 72%, var(--color-line));
 }
 .way.big > svg {
-  color: var(--color-text);
+  color: var(--color-ice);
   margin-bottom: auto;
-  width: 34px;
+  width: 28px;
 }
 .way.big strong {
   font-size: var(--size-title);
-  letter-spacing: -0.022em;
+  letter-spacing: -0.018em;
 }
 .way.big small {
-  color: var(--color-text);
-  font-size: var(--size-body);
+  color: var(--color-text-2);
+  font-size: var(--size-label);
   margin-top: 4px;
 }
 .way em {
-  background: var(--color-fill-hover);
-  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--color-accent) 26%, transparent);
+  border-radius: var(--radius-small);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--color-accent) 45%, transparent);
+  color: var(--color-text);
   font-size: var(--size-caption);
   font-style: normal;
-  font-weight: 620;
-  padding: 5px 11px;
+  font-weight: 540;
+  padding: 3px 9px;
   position: absolute;
-  right: 20px;
-  top: 24px;
-}
-.way.big {
-  position: relative;
+  right: 18px;
+  top: 20px;
 }
 
 /* Cards */
 .card {
-  background: color-mix(in srgb, var(--color-surface-solid) 80%, transparent);
-  border-radius: var(--radius-sheet);
+  background: color-mix(in srgb, var(--color-surface-solid) 92%, transparent);
+  border-radius: var(--radius-card);
   box-shadow: inset 0 0 0 1px var(--color-line);
-  left: 72px;
-  max-height: 336px;
+  left: 68px;
+  max-height: 344px;
   overflow: auto;
-  padding: 10px 24px;
+  padding: 8px 20px;
   position: absolute;
   right: 40px;
-  top: 176px;
+  top: 152px;
 }
 .card .ln {
   font-size: var(--size-body);
-  gap: 15px;
-  padding-bottom: 15px;
-  padding-top: 15px;
+  gap: 12px;
+  padding-bottom: 12px;
+  padding-top: 12px;
 }
 .card .st {
-  height: 24px;
-  width: 24px;
+  height: 20px;
+  width: 20px;
 }
 .card.large .ln {
   font-size: var(--size-heading);
-  font-weight: 600;
-  padding-bottom: 20px;
-  padding-top: 20px;
+  font-weight: 560;
+  padding-bottom: 16px;
+  padding-top: 16px;
 }
 .card.large .ln small {
   font-weight: 400;
 }
 .card.large .st {
-  height: 30px;
-  width: 30px;
+  height: 24px;
+  width: 24px;
 }
 .card .field {
-  height: 52px;
-  margin-top: 12px;
-  padding: 0 18px;
-}
-.card .keyw .field {
-  padding-right: 180px;
-}
-.card .keyw .tag {
-  top: 12px;
-}
-.card .keyw .st {
-  height: 20px;
-  width: 20px;
-}
-.card .field.short {
   height: 44px;
   margin-top: 10px;
+  padding: 0 14px;
+}
+.card .keyw .field {
+  padding-right: 164px;
+}
+.card .keyw .tag {
+  top: 10px;
+}
+.card .keyw .st {
+  height: 18px;
+  width: 18px;
+}
+.card .field.short {
+  height: 40px;
+  margin-top: 8px;
 }
 
 /* Key caps you can press */
 .keys {
   align-items: center;
   display: flex;
-  gap: 18px;
-  height: 220px;
-  left: 72px;
+  gap: 14px;
+  height: 210px;
+  left: 68px;
   position: absolute;
   right: 40px;
-  top: 96px;
+  top: 94px;
 }
 .kc {
-  background: linear-gradient(
-    175deg,
-    var(--color-primary),
-    var(--color-key-face)
-  );
-  border-radius: var(--radius-sheet);
+  background: var(--color-surface-solid);
+  border-radius: var(--radius-card);
   box-shadow:
-    0 14px 0 var(--color-key-side),
-    0 40px 50px -8px var(--color-shadow);
-  color: var(--color-on-light);
+    inset 0 0 0 1px var(--color-line),
+    0 6px 0 var(--color-well),
+    0 18px 34px -14px var(--color-shadow);
+  color: var(--color-text);
   display: flex;
   flex: 1;
   flex-direction: column;
   font-size: var(--size-heading);
-  font-weight: 560;
-  height: 132px;
+  font-weight: 520;
+  height: 112px;
   justify-content: space-between;
-  max-width: 170px;
-  padding: 18px 20px;
+  max-width: 156px;
+  padding: 15px 17px;
   text-align: left;
   transition:
-    box-shadow 140ms,
-    transform 140ms;
+    background var(--motion-quick),
+    box-shadow 120ms,
+    transform 120ms;
+}
+.kc:hover {
+  background: var(--color-fill);
 }
 .kc.wide {
-  flex: 2.7;
+  flex: 2.5;
   max-width: none;
 }
 .kc span {
+  color: var(--color-text-2);
   font-size: var(--size-title);
   line-height: 1;
 }
 .kc.down {
+  background: color-mix(
+    in srgb,
+    var(--color-accent) 22%,
+    var(--color-surface-solid)
+  );
   box-shadow:
-    0 3px 0 var(--color-key-side),
-    0 0 70px var(--color-glow);
-  transform: translateY(11px);
+    inset 0 0 0 1.5px var(--color-accent),
+    0 2px 0 var(--color-well);
+  transform: translateY(4px);
 }
 
 /* Ready */
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(240px) scale(0.8);
+    transform: translateY(14px);
   }
 }
 .logo {
-  animation: rise var(--motion-climb) var(--ease-out) both;
-  border-radius: 25%;
-  height: 104px;
+  animation: rise var(--motion-arrive) var(--ease-out) both;
+  border-radius: 22%;
+  height: 68px;
   left: 68px;
   position: absolute;
-  top: 74px;
-  width: 104px;
+  top: 72px;
+  width: 68px;
 }
 .sum {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  left: 72px;
+  gap: 8px;
+  left: 68px;
   position: absolute;
   right: 40px;
-  top: 196px;
+  top: 164px;
 }
 .sum > * {
   align-items: center;
-  background: color-mix(in srgb, var(--color-primary) 76%, transparent);
-  border-radius: var(--radius-card);
-  color: var(--color-on-light);
+  background: var(--color-fill);
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  color: var(--color-text);
   display: flex;
   font-size: var(--size-label);
-  font-weight: 570;
+  font-weight: 500;
   gap: 8px;
-  min-height: 38px;
-  padding: 7px 16px 7px 11px;
+  min-height: 34px;
+  padding: 6px 13px 6px 10px;
 }
 .sum button {
-  background: color-mix(in srgb, var(--color-warn) 30%, var(--color-primary));
+  background: color-mix(in srgb, var(--color-warn) 12%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--color-warn) 32%, transparent);
+}
+.sum button:hover {
+  background: color-mix(in srgb, var(--color-warn) 20%, transparent);
 }
 .sum u {
+  color: var(--color-warn);
   text-underline-offset: 3px;
 }
 .tog {
   align-items: center;
-  color: var(--color-on-light);
+  color: var(--color-text-2);
   display: flex;
   font-size: var(--size-label);
-  font-weight: 550;
-  gap: 10px;
-  min-height: 38px;
+  font-weight: 500;
+  gap: 9px;
+  min-height: 34px;
+}
+.tog:hover {
+  color: var(--color-text);
 }
 
 /* Dots for where you are in a short series */
@@ -589,11 +637,11 @@ h1 {
 .pips i {
   background: var(--color-fill-hover);
   border-radius: 50%;
-  height: 7px;
-  width: 7px;
+  height: 6px;
+  width: 6px;
 }
 .pips .now {
-  background: var(--color-primary);
+  background: var(--color-accent);
 }
 
 /* The tile to drag into System Settings */
@@ -601,9 +649,9 @@ h1 {
   align-items: center;
   border-radius: var(--radius-window);
   display: flex;
-  gap: 18px;
+  gap: 16px;
   height: 100vh;
-  padding: 16px 18px;
+  padding: 14px 18px;
 }
 #tile {
   border-radius: var(--radius-card);
@@ -612,16 +660,16 @@ h1 {
 }
 #tile img {
   display: block;
-  height: 74px;
-  width: 74px;
+  height: 64px;
+  width: 64px;
 }
 #tile:hover img {
-  transform: scale(1.04);
+  transform: scale(1.03);
 }
 #helper b {
   font-size: var(--size-heading);
-  font-weight: 630;
-  letter-spacing: -0.015em;
+  font-weight: 580;
+  letter-spacing: -0.012em;
 }
 #helper p {
   color: var(--color-text-2);
@@ -637,28 +685,28 @@ h1 {
 /* Practice, on the real desktop */
 #coach {
   border-radius: var(--radius-window);
-  padding: 20px 22px 18px 26px;
+  padding: 18px 20px 16px 22px;
 }
 #coach h1 {
   font-size: var(--size-title);
 }
 #coach .sub {
-  font-size: var(--size-body);
-  margin-top: 5px;
+  font-size: var(--size-label);
+  margin-top: 4px;
   max-width: none;
 }
 #row {
   align-items: center;
   display: flex;
-  gap: 14px;
-  height: 42px;
-  margin-top: 15px;
+  gap: 12px;
+  height: 36px;
+  margin-top: 14px;
 }
 #row .pips {
   margin-right: auto;
 }
 #row .btn {
-  font-size: var(--size-body);
-  min-height: 42px;
-  padding: 8px 22px;
+  font-size: var(--size-label);
+  min-height: 34px;
+  padding: 6px 16px;
 }

@@ -2,12 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 const { setTimeout: delay } = require("node:timers/promises");
-const {
-  local,
-  maxSteps,
-  validate,
-  withoutCommandPrefix,
-} = require("./commands");
+const { local, validate, withoutCommandPrefix } = require("./commands");
 const { findLabel, hit } = require("./controls/map");
 
 // Reserve these prefixes even on a typo in the arguments. Never forward a
@@ -27,8 +22,8 @@ function json(text) {
 }
 
 function compile(lines) {
-  if (!Array.isArray(lines) || !lines.length || lines.length > maxSteps)
-    throw Error("Expected 1–" + maxSteps + " workflow steps.");
+  if (!Array.isArray(lines) || !lines.length)
+    throw Error("Expected at least one workflow step.");
   const fields = new Set();
   const steps = lines.map((line) => {
     if (typeof line !== "string" || line.length > 5000)
@@ -181,9 +176,7 @@ async function replay(steps, { guard, run }) {
     return step;
   });
   signal.throwIfAborted();
-  return guard.unverified
-    ? "No visible change. Workflow paused."
-    : "Workflow complete";
+  return "Workflow complete";
 }
 
 async function workflow(text, options) {

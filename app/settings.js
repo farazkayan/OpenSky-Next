@@ -28,10 +28,10 @@ const languageName = (id) => {
   return entry?.native || entry?.label || tr("Automatic");
 };
 const askNames = {
-  matters: "Moving, sending, buying, deleting",
-  all: "Every click and keystroke",
+  matters: "Sensitive actions",
+  all: "Every action",
   clicks: "Clicks and typing",
-  never: "Never asks",
+  never: "Never",
 };
 function accessRows() {
   const { input, screen, mic } = prefs.permissions;
@@ -122,23 +122,23 @@ const pages = {
     const places =
       prefs.platform === "darwin" ? ["Menu bar", "Dock"] : ["Tray", "Taskbar"];
     return [
-      section("ai", tr("Your AI"), aiLine()),
+      section("ai", tr("AI"), aiLine()),
       section(
         "voice",
         tr("Voice"),
         !prefs.voice
           ? tr("Off")
           : prefs.hears === "ai"
-            ? tr("Heard by {service}", {
+            ? tr("Via {service}", {
                 service: tr(serviceName(prefs.provider)),
               })
-            : tr("Turned into text on {computer}", { computer: here() }),
+            : tr("On {computer}", { computer: here() }),
       ),
       section("ask", tr("Ask before"), tr(askNames[prefs.reviewMode])),
       section(
         "access",
         tr("Access"),
-        tr(off ? "Something is off" : "Everything is on"),
+        tr(off ? "Needs attention" : "All enabled"),
         { warn: off },
       ),
       section(
@@ -149,10 +149,10 @@ const pages = {
       ),
       prefs.platform !== "linux" &&
         row(
-          tr("Show Opensky in"),
+          tr("Show in"),
           "",
           segments(
-            tr("Show Opensky in"),
+            tr("Show in"),
             [
               ["bar", tr(places[0])],
               ["dock", tr(places[1])],
@@ -222,7 +222,7 @@ const pages = {
       chat &&
         row(
           tr("Speed"),
-          tr("Fast uses more of your plan"),
+          tr("Uses more quota"),
           segments(
             tr("Speed"),
             [
@@ -312,14 +312,14 @@ const pages = {
     return [
       toggles(
         tr("Voice"),
-        tr(prefs.voice ? "Say it instead of typing" : "You can still type"),
+        "",
         prefs.voice,
         attempt((on) => set("voice", on)),
       ),
       section("language", tr("Language"), languageName(prefs.language)),
       prefs.voice &&
         toggles(
-          tr("Start listening when Opensky opens"),
+          tr("Auto-listen on open"),
           prefs.hears === "ai" &&
             tr(
               "Your voice and screen go to {service} until you stop. This can cost money.",
@@ -404,8 +404,8 @@ const pages = {
           },
           {
             value: "all",
-            title: tr("Every click and keystroke"),
-            detail: tr("Slower. You approve each step."),
+            title: tr("Every action"),
+            detail: tr("Approve each step."),
           },
           {
             value: "never",
@@ -462,21 +462,13 @@ const pages = {
   },
   more() {
     return [
-      section(
-        "commands",
-        tr("What you can say"),
-        tr("Quick commands that skip your AI"),
-      ),
-      section(
-        "instructions",
-        tr("Instructions"),
-        tr("How Opensky should work with you"),
-      ),
+      section("commands", tr("Commands"), tr("Run locally without AI")),
+      section("instructions", tr("Instructions"), ""),
       row(
-        tr("Pause when I move the mouse"),
+        tr("Mouse takeover"),
         "",
         segments(
-          tr("Pause when I move the mouse"),
+          tr("Mouse takeover"),
           [
             ["sensitive", tr("Easily")],
             ["standard", tr("Normal")],
@@ -487,8 +479,8 @@ const pages = {
         ),
       ),
       toggles(
-        tr("Slower mouse"),
-        tr("So you can follow along"),
+        tr("Slow pointer"),
+        "",
         prefs.slow,
         attempt((on) => set("slow", on)),
       ),
@@ -501,7 +493,7 @@ const pages = {
           attempt((on) => set("shareControls", on)),
         ),
       section("updates", tr("Updates"), ""),
-      opens(tr("Set up again"), "", () =>
+      opens(tr("Run setup"), "", () =>
         sky.invoke("openSetup", "welcome").catch(fail),
       ),
     ];
@@ -579,7 +571,7 @@ const pages = {
   },
 };
 const titles = {
-  ai: ["Your AI", "main"],
+  ai: ["AI", "main"],
   models: ["More models", "ai"],
   switch: ["Switch AI", "ai"],
   voice: ["Voice", "main"],
@@ -588,7 +580,7 @@ const titles = {
   access: ["Access", "main"],
   shortcut: ["Shortcut", "main"],
   more: ["More", "main"],
-  commands: ["What you can say", "more"],
+  commands: ["Commands", "more"],
   instructions: ["Instructions", "more"],
   updates: ["Updates", "more"],
 };

@@ -4,7 +4,8 @@ const { createInterface } = require("node:readline");
 const { homedir, tmpdir } = require("node:os");
 const { join, dirname, delimiter } = require("node:path");
 const { existsSync, realpathSync } = require("node:fs");
-const { tool, validate, maxSteps, LocalCommands } = require("./commands");
+const { tool, validate, LocalCommands } = require("./commands");
+const { AgentSession } = require("./agent");
 const { ready, transcribe } = require("./local-services");
 const { instructions } = require("./realtime");
 const { Speech, noTranscript } = require("./speech");
@@ -344,6 +345,7 @@ class Subscription {
       rounds: 0,
       lastFrame: frameHash(url),
       frameChanged: false,
+      agent: new AgentSession(),
     };
   }
   async receive({ id, method, params: p }) {
@@ -361,27 +363,28 @@ class Subscription {
       if (active.pending || id == null || active.seen?.has(id))
         throw Error("Paused · Duplicate or overlapping tool request.");
       (active.seen ??= new Set()).add(id);
-      if (p.tool !== "desktop" || ++active.rounds > 20)
-        throw Error("Paused. Ask to continue.");
-      const steps = p.arguments?.steps;
-      // Codex can exceed the schema limit by appending a wait. Let it
-      // replan once, before any input is sent. Never replay a partial batch.
-      if (
-        Array.isArray(steps) &&
-        steps.length > maxSteps &&
-        !active.replanned
-      ) {
-        active.replanned = true;
+      if (p.tool !== "desktop") throw Error("Unsupported tool request.");
+      active.rounds++;
+      const rawSteps =
+        p.arguments &&
+        typeof p.arguments === "object" &&
+        !Array.isArray(p.arguments) &&
+        !Object.hasOwn(p.arguments, "steps") &&
+        typeof p.arguments.action === "string"
+          ? [p.arguments]
+          : p.arguments?.steps;
+      active.agent ??= new AgentSession();
+      let checked;
+      try {
+        checked = validate(rawSteps);
+      } catch (e) {
+        const feedback = active.agent.recover(e, rawSteps);
+        if (!feedback) throw e;
         this.server.send({
           id,
           result: {
             success: false,
-            contentItems: [
-              {
-                type: "inputText",
-                text: `No actions ran. Send at most ${maxSteps} actions including waits, then inspect the screen before continuing.`,
-              },
-            ],
+            contentItems: [{ type: "inputText", text: feedback }],
           },
         });
         return;
@@ -389,12 +392,33 @@ class Subscription {
       active.pending = true;
       let result;
       try {
-        result = await this.act(validate(steps));
+        result = await this.act(checked);
       } catch (e) {
         if (this.current !== active) return;
-        throw e;
+        const feedback = active.agent.recover(e, checked);
+        if (!feedback) throw e;
+        this.arm();
+        const imageUrl = await this.frame();
+        if (this.current !== active) return;
+        const hint = this.observe && (await this.observe(imageUrl));
+        if (this.current !== active) return;
+        const contentItems = [
+          {
+            type: "inputText",
+            text: [feedback, hint].filter(Boolean).join("\n"),
+          },
+        ];
+        if (imageUrl) contentItems.push({ type: "inputImage", imageUrl });
+        active.lastFrame = frameHash(imageUrl);
+        active.pending = false;
+        this.server.send({
+          id,
+          result: { success: false, contentItems },
+        });
+        return;
       }
       if (this.current !== active) return;
+      const check = active.agent.record(checked, result);
       this.arm();
       const imageUrl = await this.frame();
       if (this.current !== active) return;
@@ -408,12 +432,13 @@ class Subscription {
       const repeatForWait =
         unchanged &&
         active.frameChanged &&
-        steps.every((step) => step.action === "wait");
+        checked.every((step) => step.action === "wait");
       const contentItems = [
         {
           type: "inputText",
           text: [
             result || "Executed",
+            check.note,
             repeatForWait &&
               "The screen stayed the same while waiting. Use the attached image.",
             unchanged &&

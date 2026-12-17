@@ -14,12 +14,12 @@ const speech = endpoint("whisper");
 const json = (data) => Response.json(data);
 const reply = (message) => json({ choices: [{ message }] });
 const clip = "data:audio/wav;base64,YXVkaW8=";
-const tool = (steps) =>
+const tool = (steps, id = "test-call") =>
   reply({
     role: "assistant",
     tool_calls: [
       {
-        id: "test-call",
+        id,
         type: "function",
         function: { name: "desktop", arguments: JSON.stringify({ steps }) },
       },
@@ -209,8 +209,9 @@ test("gateway failures surface actionable errors without falling back to another
       "What is this?",
     );
   }
+  let attempt = 0;
   await client(
-    async () => tool([{ action: "scroll", dy: 9000 }]),
+    async () => tool([{ action: "scroll", dy: 9000 }], "scroll-" + ++attempt),
     callback,
   ).ask("Show me more");
   assert.match(errors[0], /Vercel AI Gateway API key/);

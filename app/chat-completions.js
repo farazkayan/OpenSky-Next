@@ -3,6 +3,7 @@ const { Speech, noTranscript } = require("./speech");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
 const { tool, validate, LocalCommands } = require("./commands");
+const { AgentSession, parseToolArguments } = require("./agent");
 
 // This check only adds a hint to the displayed answer. Some gateways leave
 // a closing tool tag and an extra brace after the JSON. Never dispatch it.
@@ -134,7 +135,8 @@ class ChatCompletions {
           }
         : { type: "text", text };
       const seen = new Set();
-      for (let i = 0; i < 20; i++) {
+      const agent = new AgentSession();
+      for (let i = 0; ; i++) {
         this.arm();
         if (!dialogue) {
           this.status("Looking…");
@@ -218,20 +220,47 @@ class ChatCompletions {
         seen.add(call.id);
         let parsed;
         try {
-          parsed = JSON.parse(call.function.arguments);
+          parsed = parseToolArguments(call.function.arguments);
         } catch {
           throw Error("Invalid tool arguments from " + label + ".");
         }
-        const result = await this.act(validate(parsed?.steps));
+        const rawSteps =
+          parsed &&
+          typeof parsed === "object" &&
+          !Array.isArray(parsed) &&
+          !Object.hasOwn(parsed, "steps") &&
+          typeof parsed.action === "string"
+            ? [parsed]
+            : parsed?.steps;
+        let checked;
+        let result;
+        try {
+          checked = validate(rawSteps);
+          result = await this.act(checked);
+        } catch (e) {
+          if (turn.signal.aborted) return;
+          const feedback = agent.recover(e, rawSteps);
+          if (!feedback) throw e;
+          messages.at(-1).content.splice(1);
+          messages.push(message, {
+            role: "tool",
+            tool_call_id: call.id,
+            content: feedback,
+          });
+          continue;
+        }
         if (turn.signal.aborted) return;
+        const check = agent.record(checked, result);
+        const output = [result || "Executed", check.note]
+          .filter(Boolean)
+          .join("\n");
         messages.at(-1).content.splice(1);
         messages.push(message, {
           role: "tool",
           tool_call_id: call.id,
-          content: result || "Executed",
+          content: output,
         });
       }
-      throw Error("Paused after 20 steps.");
     } catch (e) {
       if (turn.signal.aborted) return;
       this.fail(

@@ -444,36 +444,39 @@ test("an unavailable local server cannot switch ChatGPT back to uploading microp
   await bot.ask("What is on my screen?");
   assert.deepEqual(events, ["frame"]);
 });
-test("ChatGPT can correct an oversized batch once before any actions run", async () => {
+test("ChatGPT runs batches larger than 8 actions and recovers invalid parameters once", async () => {
   const { bot, events } = client();
   await bot.ask("play");
-  const moves = Array.from({ length: 8 }, () => ({
-    action: "press",
-    text: "down",
-  }));
-  const oversized = {
+  const invalid = {
     ...tool,
     params: {
       ...tool.params,
-      arguments: { steps: [...moves, { action: "wait", seconds: 0.3 }] },
+      arguments: { steps: [{ action: "scroll", dy: 9000 }] },
     },
   };
-  await bot.receive(oversized);
+  await bot.receive(invalid);
   assert.deepEqual(events, ["frame"]);
   const { id, result } = bot.server.messages.at(-1);
-  assert.equal(id, oversized.id);
+  assert.equal(id, invalid.id);
   assert.equal(result.success, false);
-  assert.match(
-    result.contentItems[0].text,
-    /at most 8 actions including waits/,
-  );
+  assert.match(result.contentItems[0].text, /Invalid scroll amount/);
+  const moves = Array.from({ length: 12 }, () => ({
+    action: "press",
+    text: "down",
+  }));
   await bot.receive({
     ...tool,
     id: 2,
     params: { ...tool.params, arguments: { steps: moves } },
   });
   assert.deepEqual(events, ["frame", moves, "frame"]);
-  await assert.rejects(bot.receive({ ...oversized, id: 3 }), /Expected 1–8/);
+  // After a successful step, a new validation error recovers once, then fails on identical repeat.
+  await bot.receive({ ...invalid, id: 3 });
+  assert.equal(bot.server.messages.at(-1).result.success, false);
+  await assert.rejects(
+    bot.receive({ ...invalid, id: 4 }),
+    /Invalid scroll amount/,
+  );
   assert.deepEqual(events, ["frame", moves, "frame"]);
 });
 test("local speech segmentation rejects short noises and sends a WAV after pause", () => {

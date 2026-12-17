@@ -2,6 +2,7 @@ const WebSocket = require("ws");
 const { isDeepStrictEqual } = require("node:util");
 const { setTimeout: delay } = require("node:timers/promises");
 const { validate, local } = require("./commands");
+const { AgentSession } = require("./agent");
 const { matchLabel, readWords } = require("./pointing");
 const { isLoud } = require("./speech");
 const { google, router } = require("./gemini-wire");
@@ -288,6 +289,7 @@ class Gemini {
       rounds: 0,
       reply: "",
       controller: new AbortController(),
+      agent: new AgentSession(),
     });
     this.loud = 0;
     this.arm();
@@ -436,10 +438,9 @@ class Gemini {
     if (calls.every((c) => this.seen.has(c.id))) return;
     const single = !!(turn.builtin || turn.target);
     if (single && turn.pending) return;
-    if (turn.pending || turn.rounds + calls.length > 20)
-      throw Error("Paused. Ask to continue.");
+    if (turn.pending) throw Error("Paused · Another action is pending.");
     const ids = new Set();
-    const batches = calls.map((c) => {
+    const rawBatches = calls.map((c) => {
       if (
         c.name !== "desktop" ||
         typeof c.id !== "string" ||
@@ -449,8 +450,44 @@ class Gemini {
       )
         throw Error("Invalid Gemini Live tool call.");
       ids.add(c.id);
-      return validate(c.args?.steps);
+      if (
+        c.args &&
+        typeof c.args === "object" &&
+        !Array.isArray(c.args) &&
+        !Object.hasOwn(c.args, "steps") &&
+        typeof c.args.action === "string"
+      )
+        return [c.args];
+      return c.args?.steps;
     });
+    turn.agent ??= new AgentSession();
+    let batches;
+    try {
+      batches = rawBatches.map((raw) => validate(raw));
+    } catch (e) {
+      if (calls.length === 1 && !single) {
+        const feedback = turn.agent.recover(e, rawBatches[0]);
+        if (feedback) {
+          this.seen.add(calls[0].id);
+          turn.rounds += 1;
+          turn.toolTurn = this.direct;
+          this.deadline(turn);
+          for (const message of this.wire.results(
+            [
+              {
+                id: calls[0].id,
+                name: "desktop",
+                response: { output: feedback },
+              },
+            ],
+            null,
+          ))
+            this.send(message);
+          return;
+        }
+      }
+      throw e;
+    }
     if (!this.screen.previous)
       throw Error("Waiting for a screen image. Retry your request.");
     if (single) {
@@ -489,6 +526,7 @@ class Gemini {
         if (this.turn !== turn) return;
         turn.observed = true;
       }
+      let loopNote;
       for (const [i, steps] of batches.entries()) {
         const skip = repeat || (i > 0 && single);
         let input = steps;
@@ -500,9 +538,46 @@ class Gemini {
               { action: "label", text: turn.target, ...point },
             ]);
         }
-        const output = skip
-          ? "This action already ran. The duplicate was skipped. Stop and wait for a new request."
-          : await this.act(input);
+        let output;
+        if (skip) {
+          output =
+            "This action already ran. The duplicate was skipped. Stop and wait for a new request.";
+        } else {
+          try {
+            output = await this.act(input);
+          } catch (e) {
+            if (this.turn !== turn) return;
+            const feedback =
+              !single && calls.length === 1 && turn.agent.recover(e, input);
+            if (!feedback) throw e;
+            this.arm();
+            const data = await this.screen.update(this.direct);
+            if (this.turn !== turn) return;
+            const hint =
+              this.observe && (await this.observe(this.screen.previous));
+            if (this.turn !== turn) return;
+            const text = [feedback, hint].filter(Boolean).join("\n");
+            turn.pending = null;
+            this.deadline(turn);
+            for (const message of this.wire.results(
+              [
+                {
+                  id: calls[0].id,
+                  name: "desktop",
+                  response: { output: text },
+                },
+              ],
+              data,
+            ))
+              this.send(message);
+            return;
+          }
+          if (this.turn !== turn) return;
+          if (!single) {
+            const check = turn.agent.record(input, output);
+            if (check.note) loopNote = check.note;
+          }
+        }
         if (this.turn !== turn) return;
         results.push({
           id: calls[i].id,
@@ -527,7 +602,8 @@ class Gemini {
       if (this.turn !== turn) return;
       const hint = this.observe && (await this.observe(this.screen.previous));
       if (this.turn !== turn) return;
-      if (hint) results.at(-1).response.output += "\n" + hint;
+      const extra = [loopNote, hint].filter(Boolean).join("\n");
+      if (extra) results.at(-1).response.output += "\n" + extra;
       turn.pending = null;
       this.deadline(turn);
       for (const message of this.wire.results(results, data))
