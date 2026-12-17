@@ -1,4 +1,10 @@
 const korean = {
+  "Some held keys or mouse buttons could not be released. Check your input devices before continuing.":
+    "일부 키 또는 마우스 버튼을 해제하지 못했습니다. 계속하기 전에 입력 장치를 확인하세요.",
+  "Could not safely release all held desktop inputs. Check your input devices.":
+    "눌린 모든 데스크톱 입력을 안전하게 해제하지 못했습니다. 입력 장치를 확인하세요.",
+  "Some held keys or mouse buttons could not be released. Check your input devices.":
+    "일부 키 또는 마우스 버튼을 해제하지 못했습니다. 입력 장치를 확인하세요.",
   "Opensky did the first part, but can’t tell if it’s finished. Check the screen, then ask for the next step.":
     "Opensky가 첫 부분을 했지만 끝났는지 알 수 없습니다. 화면을 확인한 뒤 다음 단계를 요청하세요.",
   "Your voice and screen go to {service} until you stop. This can cost money.":
