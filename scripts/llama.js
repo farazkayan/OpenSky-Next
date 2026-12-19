@@ -23,7 +23,9 @@ const off = [
   "LLAMA_OPENSSL",
   "LLAMA_SUBPROCESS",
 ];
-const cudaAvailable = platform === "win32" && archIsX64() &&
+const cudaAvailable =
+  platform === "win32" &&
+  archIsX64() &&
   !!(process.env.CUDAToolkit_ROOT || process.env.CUDA_PATH);
 
 function archIsX64() {
