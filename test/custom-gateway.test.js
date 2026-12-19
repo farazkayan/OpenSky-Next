@@ -6,6 +6,7 @@ const { normalizeBaseUrl } = require("../app/gateway-url");
 const { saveConfig, credentials, readKey } = require("../app/providers");
 const { CustomGateway } = require("../app/vercel");
 const { endpoint } = require("../app/local-services");
+const { inspectServer } = require("../app/connections");
 
 const root = "https://gateway.example.com/team/v1";
 const storage = {
@@ -124,6 +125,65 @@ test("a custom environment key only works with its matching API root", () => {
     "http://gateway.example.com/team/v1",
   ])
     assert.equal(key(config, { ...env, OPENSKY_CUSTOM_BASE_URL: base }), "");
+});
+
+
+test("NVIDIA Nemotron 3.5 Super VL gets a JSON, no-reasoning vision probe", async (t) => {
+  let received;
+  const server = createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    received = {
+      path: req.url,
+      accept: req.headers.accept,
+      body: JSON.parse(body),
+    };
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(
+      JSON.stringify({
+        choices: [
+          {
+            message: { role: "assistant", content: "Red, then blue." },
+            finish_reason: "stop",
+          },
+        ],
+      }),
+    );
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const origin = "http://127.0.0.1:" + server.address().port;
+
+  const result = await inspectServer(
+    origin + "/v1",
+    "sample",
+    fetch,
+    "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  );
+
+  assert.equal(result.models[0].sees, true);
+  assert.equal(received.path, "/v1/chat/completions");
+  assert.equal(received.accept, "application/json");
+  assert.equal(received.body.stream, false);
+  assert.equal(received.body.reasoning_effort, "none");
+});
+
+test("custom gateway connection errors include the provider's safe error message", async (t) => {
+  const server = createServer(async (req, res) => {
+    for await (const _ of req) {}
+    res.writeHead(422, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ detail: "This deployment does not support image input." }));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const origin = "http://127.0.0.1:" + server.address().port;
+
+  await assert.rejects(
+    inspectServer(origin + "/v1", "sample", fetch, "example/vision-model"),
+    /HTTP 422: This deployment does not support image input/,
+  );
 });
 
 test("a local gateway gets the transcript, tools and updated image, and cannot redirect the request", async (t) => {
