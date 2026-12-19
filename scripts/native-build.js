@@ -47,7 +47,43 @@ const windows = [
 ];
 
 // builds: what to call each program and the flags it needs.
-function compile({ name, source, target, flags, builds, output }) {
+function stageCudaRuntime(executable, output) {
+  if (platform !== "win32")
+    throw Error("CUDA runtime collection is only supported on Windows.");
+
+  const cudaRoot = process.env.CUDAToolkit_ROOT || process.env.CUDA_PATH;
+  if (!cudaRoot)
+    throw Error("Set CUDA_PATH or CUDAToolkit_ROOT to the NVIDIA CUDA Toolkit.");
+  const cudaBin = join(cudaRoot, "bin");
+  if (!fs.existsSync(cudaBin))
+    throw Error("The CUDA Toolkit bin directory was not found: " + cudaBin);
+
+  // Use CMake's PE dependency scanner so transitive cuBLAS dependencies are
+  // collected too. NVIDIA's nvcuda.dll is supplied by the end-user's driver
+  // and must never be copied from the build machine.
+  const work = fs.mkdtempSync(join(tmpdir(), "opensky-cuda-runtime-"));
+  try {
+    const build = join(work, "build");
+    run(
+      "cmake",
+      [
+        "-S",
+        join(recipe, "cuda-runtime"),
+        "-B",
+        build,
+        "-DOPENSKY_CUDA_EXECUTABLE=" + executable,
+        "-DOPENSKY_CUDA_BIN=" + cudaBin,
+        "-DCMAKE_INSTALL_PREFIX=" + output,
+      ],
+      project,
+    );
+    run("cmake", ["--install", build], project);
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+}
+
+function compile({ name, source, target, flags, builds, output, cudaRuntime }) {
   const options = [
     ...shared,
     ...(platform === "win32" ? windows : mac),
@@ -59,6 +95,7 @@ function compile({ name, source, target, flags, builds, output }) {
   const id = digest(
     JSON.stringify([source, options.slice(0, -1 - flags.length), flags]) +
       JSON.stringify(builds) +
+      JSON.stringify(cudaRuntime || null) +
       fs.readFileSync(join(recipe, "parent.cpp")) +
       fs.readFileSync(join(recipe, "parent.cmake")),
   );
@@ -68,8 +105,11 @@ function compile({ name, source, target, flags, builds, output }) {
     ) &&
     fs.existsSync(stamp) &&
     fs.readFileSync(stamp, "utf8") === id
-  )
+  ) {
+    if (cudaRuntime)
+      stageCudaRuntime(join(output, cudaRuntime), output);
     return console.log(name + " is up to date in " + output);
+  }
   const work = fs.mkdtempSync(join(tmpdir(), "opensky-build-"));
   try {
     const checkout = join(work, "source");
@@ -109,6 +149,8 @@ function compile({ name, source, target, flags, builds, output }) {
       fs.copyFileSync(built, join(output, file));
     }
     fs.copyFileSync(join(checkout, "LICENSE"), join(output, "LICENSE"));
+    if (cudaRuntime)
+      stageCudaRuntime(join(output, cudaRuntime), output);
     fs.writeFileSync(stamp, id);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
