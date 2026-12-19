@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/**", "fix/**"]
   pull_request:
   workflow_dispatch:
 
@@ -15,8 +15,8 @@ concurrency:
 jobs:
   desktop:
     name: Desktop · ${{ matrix.os }}
-    # Windows compiles the speech server twice.
-    timeout-minutes: 30
+    # Windows compiles the speech server twice and the optional CUDA model server.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -30,6 +30,26 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Install CUDA Toolkit for the Windows GPU build
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = "13.5.0"
+          $short = "13.5"
+          $url = "https://developer.download.nvidia.com/compute/cuda/$version/network_installers/cuda_$($version)_windows_x86_64_network.exe"
+          $installer = Join-Path $env:RUNNER_TEMP "cuda-installer.exe"
+          Invoke-WebRequest -Uri $url -OutFile $installer
+          $packages = "nvcc_$short crt_$short nvvm_$short nvfatbin_$short cudart_$short cccl_$short cublas_$short cublas_dev_$short"
+          $process = Start-Process -FilePath $installer -ArgumentList "-s $packages" -Wait -NoNewWindow -PassThru
+          if ($process.ExitCode -ne 0) {
+            throw "CUDA Toolkit installer failed with exit code $($process.ExitCode)."
+          }
+          $cudaPath = "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v$short"
+          if (-not (Test-Path (Join-Path $cudaPath "bin\nvcc.exe"))) {
+            throw "CUDA Toolkit installation did not provide nvcc.exe."
+          }
+          "CUDA_PATH=$cudaPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Join-Path $cudaPath "bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Check package sources and install hooks before installation
         run: node scripts/check-lockfile.js
       - run: npm ci --ignore-scripts

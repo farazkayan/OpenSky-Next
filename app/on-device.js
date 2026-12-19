@@ -8,6 +8,13 @@ const { download } = require("./download");
 
 const program = (platform) =>
   platform === "win32" ? "llama-server.exe" : "llama-server";
+const cudaProgram = (platform) =>
+  platform === "win32" ? "cuda/llama-server-cuda.exe" : null;
+const modelPrograms = (dir, platform) => {
+  const cpu = program(platform);
+  const cuda = cudaProgram(platform);
+  return cuda && fs.existsSync(path.join(dir, cuda)) ? [cuda, cpu] : [cpu];
+};
 const source =
   "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/";
 const model = {
@@ -33,11 +40,19 @@ const needs = { memory: 8, storage: 3 };
 class ModelServer extends PackagedServer {
   constructor(dir, models, options = {}) {
     const { platform = process.platform } = options;
-    super(dir, { timeout: 120000, ...options, list: [program(platform)] });
+    super(dir, {
+      timeout: 120000,
+      ...options,
+      // Prefer the optional CUDA server on Windows, but always retain the CPU
+      // server as a fallback for missing drivers or CUDA runtime failures.
+      list: modelPrograms(dir, platform),
+    });
     this.models = models;
   }
   available() {
-    return fs.existsSync(path.join(this.dir, this.programs[0]));
+    // The CPU server is the guaranteed compatibility executable. CUDA is an
+    // optional enhancement and must not determine whether local mode is usable.
+    return fs.existsSync(path.join(this.dir, program(this.platform)));
   }
   // The program runs from the models folder, so the paths stay relative. It
   // can't open one with characters outside the Windows code page.
@@ -50,10 +65,34 @@ class ModelServer extends PackagedServer {
       ["--api-prefix", prefix],
       ["--model", model.files[0].name, "--mmproj", model.files[1].name],
       ["--ctx-size", "8192", "--parallel", "1"],
+      // Let llama.cpp choose as many GPU layers as fit in the available VRAM.
+      // The same arguments are harmless for the CPU-only compatibility server.
+      ["--gpu-layers", "auto", "--fit", "on"],
       ["--offline", "--no-webui", "--jinja"],
     ].flat();
   }
   async warm() {}
+  async launch() {
+    let failure;
+    for (let index = 0; index < this.programs.length; index++) {
+      const candidate = this.programs[index];
+      // Preserve the existing three attempts for the CPU-only installation.
+      // When CUDA is present, try it once before switching to the CPU server.
+      const attempts = index === 0 && this.programs.length > 1 ? 1 : 3;
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        if (this.closed) break;
+        try {
+          return await this.open(candidate);
+        } catch (error) {
+          failure = error;
+          // A CUDA initialization failure should not make the private model
+          // unavailable: try the CPU server too, including after a timeout.
+          if (error.name === "TimeoutError") break;
+        }
+      }
+    }
+    throw failure ?? Error("Opensky is closing.");
+  }
 }
 
 // One download at a time, and one answer to “where are we”.
@@ -178,4 +217,12 @@ class OnDevice {
     this.server.close();
   }
 }
-module.exports = { OnDevice, ModelServer, model, program, total };
+module.exports = {
+  OnDevice,
+  ModelServer,
+  model,
+  program,
+  cudaProgram,
+  modelPrograms,
+  total,
+};
