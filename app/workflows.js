@@ -139,7 +139,7 @@ async function replay(steps, { guard, run }) {
         sameWindow(items);
         const item = findLabel(items, { label: step.text });
         if (item) {
-          if (!(await guard.access.run("matches", item.target)))
+          if ((await guard.access.run("matches", item.target)) !== true)
             throw Error("The workflow target changed.");
           signal.throwIfAborted();
           expectedWindow ??= item.target.window;
@@ -154,6 +154,7 @@ async function replay(steps, { guard, run }) {
     const frame = await guard.read();
     signal.throwIfAborted();
     if (!frame) throw Error("No current screen. Paused.");
+    guard.saw?.(frame);
     await guard.observe(frame);
     signal.throwIfAborted();
     if (named || expectedWindow) {
@@ -167,7 +168,7 @@ async function replay(steps, { guard, run }) {
         const item = findLabel(items, { label: step.text });
         if (!item || hit(items, item.x, item.y) !== item)
           throw Error("Expected one matching control in the active window.");
-        if (!(await guard.access.run("matches", item.target)))
+        if ((await guard.access.run("matches", item.target)) !== true)
           throw Error("The workflow target changed.");
         signal.throwIfAborted();
         return { action: "click", x: item.x, y: item.y };

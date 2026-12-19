@@ -8,6 +8,7 @@ const {
 } = require("electron");
 const path = require("node:path");
 const { Speech } = require("./speech");
+const { everywhere } = require("./visibility");
 
 const mac = process.platform === "darwin";
 const size = { width: 720, height: 596 };
@@ -196,8 +197,10 @@ class Setup {
       null,
       16000,
     );
-    speech.useLocalTranscription((audio, signal) =>
-      this.transcribe(audio, signal),
+    speech.useLocalTranscription(
+      (audio, signal) => this.transcribe(audio, signal),
+      undefined,
+      (text) => this.isScroll(text),
     );
     speech.turn = turn;
     this.trial = speech;
@@ -246,7 +249,7 @@ class Setup {
       ...(mac ? { type: "panel" } : {}),
     }));
     helper.setAlwaysOnTop(true, "floating");
-    helper.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    everywhere(helper);
     whenDrawn(helper, () => {
       if (!helper.isDestroyed()) helper.showInactive();
     });

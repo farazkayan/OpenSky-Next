@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  listensOnOpen,
   saveConfig,
   readKey,
   modelSettings,
@@ -70,6 +71,27 @@ test("ChatGPT local voice is opt-in and survives switching providers", () => {
       .localVoice,
     false,
   );
+});
+test("Opensky listens when it opens, unless sound would leave the computer", () => {
+  const here = { voiceHere: true, direct: false };
+  assert.equal(listensOnOpen({}, here), true);
+  // A live conversation also sends the screen, so that stays a choice.
+  assert.equal(listensOnOpen({}, { ...here, direct: true }), false);
+  assert.equal(
+    listensOnOpen({ autoListen: true }, { ...here, direct: true }),
+    true,
+  );
+  // Without a speech program here, opening the bar would only show a problem.
+  assert.equal(listensOnOpen({}, { ...here, voiceHere: false }), false);
+  assert.equal(listensOnOpen({ autoListen: false }, here), false);
+  assert.equal(listensOnOpen({ voice: false }, here), false);
+  assert.equal(listensOnOpen({ voice: false, autoListen: true }, here), false);
+  // Saving an AI must not turn “never chosen” into a no.
+  const prefs = { provider: "chatgpt", model: "mock", preferences: "" };
+  const first = saveConfig({}, prefs, storage, {});
+  assert.equal(listensOnOpen(first, here), true);
+  const off = saveConfig(first, { ...prefs, autoListen: false }, storage, {});
+  assert.equal(listensOnOpen(off, here), false);
 });
 test("provider secrets, overrides and model selections stay independent", () => {
   const a = saveConfig({}, sample, storage, {});
@@ -259,7 +281,7 @@ test("OpenRouter voice, vision, action feedback and text use the selected model"
   assert.deepEqual(events, [[{ action: "scroll", dy: 50 }], "Finished"]);
   assert(!JSON.stringify(bot.history).includes("base64"));
 });
-test("voice preparation overlaps the pause without submitting partial speech", () => {
+test("the bar stays until the speech is submitted, however often the speaker pauses", () => {
   const { Speech } = require("../app/speech");
   const events = [];
   const speech = new Speech(
@@ -271,13 +293,13 @@ test("voice preparation overlaps the pause without submitting partial speech", (
     for (let i = 0; i < count; i++) speech.push(Buffer.alloc(960, level));
   };
   push(12, 40);
-  push(11, 0);
-  assert.deepEqual(events, ["start", "prepare"]);
+  push(17, 0);
+  assert.deepEqual(events, ["start"]);
   push(5, 40);
   push(17, 0);
-  assert(!events.includes("submit"));
+  assert.deepEqual(events, ["start"]);
   push(1, 0);
-  assert.equal(events.at(-1), "submit");
+  assert.deepEqual(events, ["start", "prepare", "submit"]);
 });
 
 test("macOS requests the microphone once and respects each permission state", async () => {

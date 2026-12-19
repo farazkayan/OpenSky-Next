@@ -4,7 +4,13 @@ const { validate } = require("../app/commands");
 const { Guard, needsReview } = require("../app/controls/guard");
 const { controlMap, hints, hit, cleanName } = require("../app/controls/map");
 const { Access } = require("../app/controls/platform");
-const { saveConfig, reviewModes } = require("../app/providers");
+const {
+  saveConfig,
+  askLess,
+  reviewLevel,
+  reviewModes,
+} = require("../app/providers");
+const { setOption } = require("../app/options");
 const bounds = { x: 0, y: 0, width: 1200, height: 800 };
 const click = { action: "click", x: 500, y: 500 };
 const button = {
@@ -211,10 +217,15 @@ test("Chinese pointing leaves ambiguous, stale and compound requests alone", asy
 test("centered navigation buttons require approval before native activation", async () => {
   const { guard, events } = setup({ screen: ["before", "after"] });
   await guard.observe("before");
-  assert.deepEqual(await guard.before(click, noop), { pressed: true });
+  // A slow app can take a while. Clicks from then on are the person's.
+  let clicks = 4;
+  guard.clicks = () => clicks++;
+  const pressed = await guard.before(click, noop);
+  assert.equal(pressed.pressed, true);
+  assert(pressed.hands.clicks < clicks);
   assert.deepEqual(events, ["ask", "press"]);
   assert.match(await guard.after(click, false), /screen changed/);
-  assert.equal(guard.takeFrame(), "after");
+  assert.equal(guard.takeFrame().frame, "after");
   assert.equal(guard.takeFrame(), null);
   for (const step of [
     click,
@@ -254,22 +265,47 @@ test("an approval applies once to the original target and cannot come from model
 test("action approval level is saved and never loosens by itself", () => {
   const prefs = { provider: "chatgpt", model: "vision", preferences: "" };
   assert.equal(saveConfig({}, prefs, {}, {}).reviewMode, "matters");
-  // Someone who set up an earlier version keeps being asked every time.
+  // Earlier versions offered “clicks”, or saved nothing. Both now ask only
+  // when it matters.
+  assert.equal(reviewLevel({ onboarded: true }), "matters");
+  assert.equal(reviewLevel({ reviewMode: "clicks" }), "matters");
+  assert.equal(reviewLevel({ reviewMode: "all" }), "all");
+  assert.equal(reviewLevel({ reviewMode: "never" }), "never");
   assert.equal(
     saveConfig({ onboarded: true }, prefs, {}, {}).reviewMode,
-    "all",
+    "matters",
   );
   for (const mode of reviewModes)
     assert.equal(
       saveConfig({}, { ...prefs, reviewMode: mode }, {}, {}).reviewMode,
       mode,
     );
-  const clicks = saveConfig({}, { ...prefs, reviewMode: "clicks" }, {}, {});
+  const all = saveConfig({}, { ...prefs, reviewMode: "all" }, {}, {});
   for (const value of [undefined, "bogus", 1, null])
     assert.equal(
-      saveConfig(clicks, { ...prefs, reviewMode: value }, {}, {}).reviewMode,
-      "clicks",
+      saveConfig(all, { ...prefs, reviewMode: value }, {}, {}).reviewMode,
+      "all",
     );
+});
+test("an update asks less only once, and never overrides a later choice", () => {
+  // 0.8.0 saved “all” for everyone, so it isn't known to be a choice.
+  const old = { reviewMode: "all", provider: "chatgpt" };
+  const updated = askLess(old);
+  assert.deepEqual(updated, { ...old, reviewMode: "matters", asksLess: false });
+  assert.equal(askLess(updated), updated);
+  // Choosing every click again stays, through restarts and a new AI.
+  const chosen = setOption(updated, "reviewMode", "all");
+  assert.equal(askLess(chosen).reviewMode, "all");
+  const prefs = { provider: "chatgpt", model: "vision", preferences: "" };
+  const saved = saveConfig(chosen, { ...prefs, reviewMode: "all" }, {}, {});
+  assert.equal(askLess(saved).reviewMode, "all");
+  // So does choosing it in a new setup.
+  assert.equal(askLess(setOption({}, "reviewMode", "all")).reviewMode, "all");
+  // “Never ask” and a level that already asks less are left alone.
+  for (const reviewMode of ["matters", "never", "clicks", undefined]) {
+    const config = { reviewMode };
+    assert.equal(askLess(config), config);
+  }
 });
 test("a new connection or custom API root resets action approval", () => {
   const storage = {
@@ -331,7 +367,6 @@ test("action approval levels ask for the selected subset of actions", async () =
   ];
   for (const [mode, askClicks, askOthers] of [
     ["all", true, true],
-    ["clicks", true, false],
     ["never", false, false],
   ]) {
     const first = setup({ reviewMode: () => mode });
@@ -376,7 +411,8 @@ test("reducing model prompts never waives sensitive workflow approvals", async (
 
 test("if an approved target changes, or a native press fails, never retry with the pointer", async () => {
   for (const options of [
-    { screen: ["changed"] },
+    // It stays changed, however often Opensky looks.
+    { screen: Array(9).fill("changed") },
     { press: () => false },
     {
       press: () => {
@@ -391,6 +427,68 @@ test("if an approved target changes, or a native press fails, never retry with t
     await guard.observe("before");
     await assert.rejects(guard.before(click, noop), /Paused/);
     assert.deepEqual(events, options.screen ? ["ask"] : ["ask", "press"]);
+  }
+});
+test("a button check that the helper was too slow for leaves it to the picture", async () => {
+  // Nothing was pressed. The window must be the one the button was seen in.
+  const focus = (window) => async () =>
+    window && { window, frame: null, field: null };
+  const start = async (options) => {
+    const { guard, events } = setup({ press: () => "unsent", ...options });
+    guard.access.focus = focus("private-window");
+    await guard.observe("before");
+    return { guard, events, result: await guard.before(click, noop) };
+  };
+  const { guard, events, result } = await start();
+  assert.equal(result.pressed, undefined);
+  await guard.recheck(result, click);
+  // It isn't asked again, because that would take as long.
+  assert.deepEqual(events, ["ask", "press"]);
+
+  const moved = await start({ screen: ["before", "moved"] });
+  await assert.rejects(moved.guard.recheck(moved.result, click), /changed/);
+  for (const window of ["other", null]) {
+    const elsewhere = await start();
+    elsewhere.guard.access.focus = focus(window);
+    await assert.rejects(
+      elsewhere.guard.recheck(elsewhere.result, click),
+      /changed/,
+    );
+  }
+
+  // The same for a click next to the middle of a button. Only the helper's own
+  // slow start counts. An app that doesn't answer, or no answer for any other
+  // reason, still stops the click.
+  const beside = { ...click, x: 515 };
+  for (const [answer, window, goes] of [
+    [true, null, true],
+    ["late", "private-window", true],
+    ["late", "other", false],
+    ["late", null, false],
+    [null, "private-window", false],
+    [false, "private-window", false],
+    [
+      // An app that doesn't answer until Opensky gives up.
+      ({ signal }) =>
+        new Promise((done) => signal.addEventListener("abort", () => done())),
+      "private-window",
+      false,
+    ],
+  ]) {
+    const { guard } = setup({
+      matches: (arg) => (typeof answer === "function" ? answer(arg) : answer),
+    });
+    guard.access.focus = focus(window);
+    await guard.observe("before");
+    const result = await guard.before(beside, noop);
+    const again = guard.recheck(result, beside);
+    if (goes) await again;
+    else await assert.rejects(again, /changed/, String(answer));
+    // Words are only quoted for the window they were typed in.
+    const [item] = await guard.map();
+    guard.access.pending = null;
+    assert.equal(await guard.inWindow("private-window", item), goes);
+    assert.equal(await guard.inWindow("other", item), false);
   }
 });
 test("a fresh patch is checked at the raw click even if the app lacks controls", async () => {
@@ -498,12 +596,62 @@ test("unrelated motion reports unchanged click region without blocking subsequen
     /No immediate visible change near the click/,
   );
   assert.deepEqual(samples, ["clock1", "clock2"]);
-  assert.equal(guard.takeFrame(), "clock2");
+  assert.equal(guard.takeFrame().frame, "clock2");
   assert.equal(guard.unverifiedClick, true);
   guard.patchMatches = () => true;
   await guard.before({ action: "press", text: "enter" }, noop);
   guard.reset();
   assert.equal(guard.unverifiedClick, false);
+});
+test("a click that arrived lets typing follow, but is never sent twice", async () => {
+  // Clicking into a text box often changes nothing that shows in a picture.
+  const { guard, events } = setup({ snapshot: () => view() });
+  await guard.observe("before");
+  await guard.before(click, noop);
+  const said = await guard.after(click, true, { arrived: true });
+  assert.match(said, /No visible change near the click/);
+  assert.doesNotMatch(said, /skipped/);
+  assert.equal(guard.unverified, false);
+  assert.equal(guard.unverifiedClick, false);
+  await assert.rejects(guard.before(click, noop), /no visible effect/);
+  assert.deepEqual(events, ["ask"]);
+  await guard.before({ action: "type", text: "hi" }, noop);
+  assert.deepEqual(events, ["ask", "ask"]);
+});
+test("typing waits until the effect of the click has finished drawing", async () => {
+  // A slow computer is still fading in the ring around the box.
+  for (const drawing of [
+    ["before", "before", "before", "ring 1", "ring 2"],
+    ["ring 1", "ring 2"],
+  ]) {
+    const screen = [...drawing];
+    const { guard } = setup({ snapshot: () => view(), screen });
+    const read = guard.read;
+    guard.read = async () => (screen.length ? read() : "ring");
+    await guard.observe("before");
+    const said = await guard.after(click, true, {
+      arrived: true,
+      settle: true,
+    });
+    assert.match(said, /screen changed/);
+    await guard.before({ action: "type", text: "hi" }, noop);
+  }
+});
+test("waiting for a click to finish drawing ends on a screen that always moves", async () => {
+  const { guard } = setup({ snapshot: () => view() });
+  let reads = 0;
+  guard.read = async () => "video " + ++reads;
+  await guard.observe("before");
+  await guard.after(click, true, {
+    arrived: true,
+    settle: true,
+  });
+  assert(reads <= 8, String(reads));
+  // The next action still compares with the latest picture, and stops.
+  await assert.rejects(
+    guard.before({ action: "type", text: "hi" }, noop),
+    /target changed/,
+  );
 });
 test("delayed local feedback counts and unrelated actions keep whole-frame checks", async () => {
   const { guard } = setup({ screen: ["clock", "local", "scrolled"] });
@@ -513,13 +661,13 @@ test("delayed local feedback counts and unrelated actions keep whole-frame check
   };
   await guard.observe("before");
   assert.match(await guard.after(click, false), /screen changed/);
-  assert.equal(guard.takeFrame(), "local");
+  assert.equal(guard.takeFrame().frame, "local");
   assert.equal(guard.unverified, false);
   assert.match(
     await guard.after({ action: "scroll", dy: 3 }, false),
     /screen changed/,
   );
-  assert.equal(guard.takeFrame(), "scrolled");
+  assert.equal(guard.takeFrame().frame, "scrolled");
 });
 test("cancellation discards pending approval and verification", async () => {
   const { guard, events } = setup({
@@ -558,4 +706,12 @@ test("open aliases resolve to listed programs and still run without review", () 
     const [step] = validate([{ action: "open", text }]);
     assert.equal(needsReview(step), false, text);
   }
+});
+
+
+test("held mouse and keyboard actions use the same explicit review and focus rules", () => {
+  assert.equal(needsReview({ action: "drag", x: 10, y: 10, to_x: 20, to_y: 20 }), true);
+  assert.equal(needsReview({ action: "mouse_down", x: 10, y: 10, button: "left" }), true);
+  assert.equal(needsReview({ action: "key_down", text: "a" }), true);
+  assert.equal(needsReview({ action: "key_up", text: "a" }), false);
 });

@@ -7,13 +7,29 @@ const {
   nativeImage,
 } = require("electron");
 const { question } = require("./question");
+const { everywhere, onTop } = require("../visibility");
 
 // Compare the same patch of the proposed and current view. This catches a
 // moving target even when the app offers no usable accessibility metadata.
-function region(frame, step, marker) {
+// `area` is the place that gets the keys, in thousandths of the screen like a
+// step. Its edge is included, where a ring or a warning would be drawn.
+const edge = 4;
+function region(frame, step, marker, area) {
   const image = nativeImage.createFromDataURL(frame);
   const { width, height } = image.getSize();
   if (!width || !height) throw Error("Cannot check the current screen.");
+  if (area) {
+    const left = Math.max(0, Math.floor((area.x * width) / 1000) - edge),
+      top = Math.max(0, Math.floor((area.y * height) / 1000) - edge);
+    const right = Math.ceil(((area.x + area.w) * width) / 1000) + edge,
+      bottom = Math.ceil(((area.y + area.h) * height) / 1000) + edge;
+    return image.crop({
+      x: left,
+      y: top,
+      width: Math.min(width, right) - left,
+      height: Math.min(height, bottom) - top,
+    });
+  }
   if (!step.action.includes("click")) return image;
   const w = Math.min(240, width),
     h = Math.min(108, height);
@@ -31,11 +47,11 @@ function region(frame, step, marker) {
   }
   return image.crop({ x, y, width: w, height: h });
 }
-function patchMatches(old, current, step) {
+function patchMatches(old, current, step, area) {
   if (!old || !current) return false;
   if (old === current) return !nativeImage.createFromDataURL(old).isEmpty();
-  const a = region(old, step),
-    b = region(current, step);
+  const a = region(old, step, null, area),
+    b = region(current, step, null, area);
   const size = a.getSize(),
     other = b.getSize();
   if (size.width !== other.width || size.height !== other.height) return false;
@@ -43,8 +59,12 @@ function patchMatches(old, current, step) {
     second = b.toBitmap();
   if (!first.length || first.length !== second.length) return false;
   // Ignore small JPEG fluctuations and a blinking caret, not a new button.
+  // A text box is small, so it gets what a click's patch gets: 78 pixels.
   let different = 0;
-  const limit = Math.min(320, Math.ceil((first.length / 4) * 0.003));
+  const limit = Math.min(
+    320,
+    Math.max(area ? 78 : 0, Math.ceil((first.length / 4) * 0.003)),
+  );
   for (let i = 0; i < first.length; i += 4) {
     if (
       Math.abs(first[i] - second[i]) +
@@ -106,6 +126,7 @@ function approve(
     anchor,
     globalKeys = true,
     listen,
+    onClick,
     onShortcut,
     onVisible,
     onEnd,
@@ -159,6 +180,7 @@ function approve(
       event.senderFrame === panel.webContents.mainFrame;
     const respond = (event, answer) => {
       if (!trusted(event)) return;
+      onClick?.(answer === true);
       if (answer === "stop") {
         finish(false, "stop");
         onStop?.();
@@ -193,16 +215,17 @@ function approve(
         });
       // Start after the question is on screen. Only a whole “Allow” counts,
       // and paying, deleting and running commands can’t be allowed this way.
-      voice = listen?.({
-        words: { yes: words.yes, no: words.no },
-        answer: (yes) => {
-          if (pending !== panel) return;
-          if (!yes) finish(false, "no");
-          else if (words.spoken && read) finish(true, "allow");
-        },
-        level: (value) =>
-          panel.isDestroyed() || panel.webContents.send("level", value),
-      });
+      if (listen)
+        voice = listen({
+          words: { yes: words.yes, no: words.no },
+          answer: (yes) => {
+            if (pending !== panel) return;
+            if (!yes) finish(false, "no");
+            else if (words.spoken && read) finish(true, "allow");
+          },
+          level: (value) =>
+            panel.isDestroyed() || panel.webContents.send("level", value),
+        });
     };
     const finish = (answer = false, why = "gone") => {
       if (pending !== panel) return;
@@ -234,8 +257,8 @@ function approve(
     panel.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     panel.webContents.on("will-navigate", (e) => e.preventDefault());
     panel.setContentProtection(true);
-    panel.setAlwaysOnTop(true, "floating");
-    panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    onTop(panel);
+    everywhere(panel);
     panel
       .loadFile(path.join(__dirname, "review.html"))
       .then(() => {

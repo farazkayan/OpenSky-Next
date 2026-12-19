@@ -1,7 +1,12 @@
 // Bind once. No shell or helper process on the input path.
 const ffi = require("koffi");
 const {
+  windowsKeys,
+  windowsKeyboard,
   windowsTyping,
+  windowsClick,
+  countPresses,
+  countStrokes,
   waitForApprovalRelease,
   waitForEnterRelease,
 } = require("./input-guard");
@@ -98,13 +103,22 @@ function quartz() {
   const idle = lib.func(
     "double CGEventSourceSecondsSinceLastEventType(int, uint32_t)",
   );
+  const held = lib.func("bool CGEventSourceButtonState(int, uint32_t)");
+  const counter = lib.func(
+    "uint32_t CGEventSourceCounterForEventType(int, uint32_t)",
+  );
   let heldMask = 0;
-  const emit = (e) => {
-    post(0, e);
+  const emit = (e, place = 0) => {
+    post(place, e);
     release(e);
   };
   return {
     typing: () => idle(1, 10) < 0.032,
+    pressing: () => [0, 1, 2].some((button) => held(1, button)),
+    // How often a mouse button has gone down. Only the difference means something.
+    clicks: () => [1, 3, 25].reduce((sum, type) => sum + counter(1, type), 0),
+    // The same for keys. What Opensky types isn't in here.
+    strokes: () => counter(1, 10),
     move(p, heldButton) {
       const spec = heldButton ? quartzButton(heldButton) : null;
       const e = mouse(null, spec ? spec.drag : 5, p, spec ? spec.code : 0);
@@ -126,10 +140,10 @@ function quartz() {
       emit(e);
     },
     click(p, button, count) {
-      const spec = quartzButton(button);
+      const right = button === "right";
       for (let i = 1; i <= count; i++)
-        for (const type of [spec.down, spec.up]) {
-          const e = mouse(null, type, p, spec.code);
+        for (const type of right ? [3, 4] : [1, 2]) {
+          const e = mouse(null, type, p, +right);
           field(e, 1, i);
           if (heldMask) flags(e, heldMask);
           emit(e);
@@ -138,7 +152,7 @@ function quartz() {
     scroll: (dy) => emit(wheel(null, 0, 1, "int", -dy)),
     key(code, down, mask) {
       const e = keyboard(null, code, down);
-      flags(e, mask | heldMask);
+      flags(e, (mask || 0) | heldMask);
       emit(e);
     },
     keyDown(value) {
@@ -155,13 +169,15 @@ function quartz() {
       flags(e, heldMask);
       emit(e);
     },
-    type(value) {
-      for (const chunk of value.match(/.{1,12}/gsu) || []) {
+    // Takes the key events that macText prepares. They enter after the hardware
+    // (1), or `typing` above would take them for the person's own keys.
+    type(events) {
+      for (const text of events) {
         for (const down of [true, false]) {
           const e = keyboard(null, 0, down);
           flags(e, heldMask);
-          unicode(e, chunk.length, Buffer.from(chunk, "utf16le"));
-          emit(e);
+          unicode(e, text.length, Buffer.from(text, "utf16le"));
+          emit(e, 1);
         }
       }
     },
@@ -176,7 +192,15 @@ function windows() {
   const send = lib.func("uint32_t SendInput(uint32_t, const void *, int)");
   const active = lib.func("void *GetForegroundWindow()");
   const focus = lib.func("int SetForegroundWindow(void *)");
-  const held = lib.func("int16_t GetAsyncKeyState(int)");
+  const classOf = lib.func("int GetClassNameW(void *, void *, int)");
+  const keyboard = windowsKeyboard(lib.func("int16_t GetAsyncKeyState(int)"));
+  const held = countPresses(keyboard);
+  const strokes = countStrokes(held);
+  const metric = lib.func("int GetSystemMetrics(int)");
+  const clip = lib.func("int ClipCursor(const void *)");
+  const affinity = lib.func(
+    "int GetWindowDisplayAffinity(void *, _Out_ uint32_t *)",
+  );
   const device = lib.func(
     "int EnumDisplayDevicesW(const void *, uint32_t, void *, uint32_t)",
   );
@@ -196,8 +220,21 @@ function windows() {
   return {
     active,
     focus,
+    // The taskbar has the keyboard for a moment while it moves between apps.
+    passing(window) {
+      const name = Buffer.alloc(64);
+      const length = classOf(window, name, 32);
+      return /^Shell_(?:Secondary)?TrayWnd$/.test(
+        name.toString("utf16le", 0, length * 2),
+      );
+    },
     typing: (ignoredKeys) => windowsTyping(held, ignoredKeys),
+    beginInput: keyboard.begin,
+    pressing: () => [1, 2, 4].some((button) => held(button) < 0),
+    clicks: () => held.clicks(),
+    strokes,
     enterHeld: () => held(13) < 0,
+    heldKeys: () => [...windowsKeys(held)],
     // The number Windows gives the main display, or null if that's unclear.
     // Chromium numbers the screens it captures in the same order.
     primaryScreen() {
@@ -211,6 +248,13 @@ function windows() {
       }
       return main.length === 1 ? main[0] : null;
     },
+    // Did Windows agree to leave this window out of pictures of the screen?
+    leftOut(handle) {
+      const value = [0];
+      return (
+        !!affinity(ffi.decode(handle, "void *"), value) && value[0] === 0x11
+      );
+    },
     waitForApprovalRelease: (options) => waitForApprovalRelease(held, options),
     waitForEnterRelease: (options) => waitForEnterRelease(held, options),
     move: (p) => {
@@ -222,12 +266,22 @@ function windows() {
     mouseUp(_, button = "left") {
       mouse(windowsButton(button).up, 0, 0, 0, 0);
     },
+    // Keep the pointer on one spot for a moment. A click goes wherever it is
+    // when the app gets to it, and a hand on the mouse would move that.
+    pin({ x, y }) {
+      const area = Buffer.alloc(16);
+      [x, y, x + 1, y + 1].forEach((v, i) => area.writeInt32LE(v, i * 4));
+      clip(area);
+    },
+    unpin: () => clip(null),
+    // The click also carries its own position.
     click(p, button, count) {
-      const spec = windowsButton(button);
-      for (let i = 0; i < count; i++) {
-        mouse(spec.down, 0, 0, 0, 0);
-        mouse(spec.up, 0, 0, 0, 0);
-      }
+      const flag = button === "right" ? 8 : 2;
+      const area = [76, 77, 78, 79].map((index) => metric(index));
+      const events = windowsClick(p, area, flag, count);
+      const size = events.length / 40;
+      if (send(size, events, 40) !== size)
+        throw Error("Windows blocked input to this window.");
     },
     scroll: (dy) => mouse(2048, 0, 0, -dy >>> 0, 0),
     key: (code, down) => key(code, down),
@@ -246,12 +300,19 @@ function windows() {
 const driver = mac ? quartz() : windows();
 driver.press = (value) => {
   const chord = normalizeShortcut(value).split("+");
+  const modifiers = {
+    primary: 1 << 20,
+    meta: 1 << 20,
+    shift: 1 << 17,
+    ctrl: 1 << 18,
+    alt: 1 << 19,
+  };
   if (
     chord.length > 5 ||
     chord.some(
       (k, i) =>
         !Object.hasOwn(keys, k) ||
-        (i < chord.length - 1 && !Object.hasOwn(macModifiers, k)),
+        (i < chord.length - 1 && !Object.hasOwn(modifiers, k)),
     )
   )
     throw Error("Unsupported shortcut");
@@ -259,13 +320,13 @@ driver.press = (value) => {
   const held = [];
   try {
     for (const k of chord) {
-      mask |= macModifiers[k] || 0;
+      mask |= modifiers[k] || 0;
       driver.key(keys[k][mac ? 0 : 1], true, mask);
       held.unshift(k);
     }
   } finally {
     for (const k of held) {
-      mask &= ~(macModifiers[k] || 0);
+      mask &= ~(modifiers[k] || 0);
       driver.key(keys[k][mac ? 0 : 1], false, mask);
     }
   }

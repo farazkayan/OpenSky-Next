@@ -32,6 +32,14 @@ const containers = new Set([
   "AXGrid",
   "AXMenu",
 ]);
+// macOS draws these without a title. A screen reader gets the name from the
+// kind of button.
+const windowButtons = new Map([
+  ["AXCloseButton", "Close"],
+  ["AXMinimizeButton", "Minimize"],
+  ["AXZoomButton", "Zoom"],
+  ["AXFullScreenButton", "Full screen"],
+]);
 const fields = ["id", "role", "name", "x", "y", "width", "height"];
 const same = (a, b) => fields.every((key) => a[key] === b?.[key]);
 
@@ -114,8 +122,30 @@ function createAdapter(lib) {
       : null;
   }
 
+  // The control that gets the keys, kept only to tell whether it's still the
+  // same one. Its name and text are never read.
+  // A few are kept, because a busy app can fail to answer once, and people go
+  // back and forth.
+  const kept = { win: [], el: [] };
+  function forget() {
+    for (const list of Object.values(kept))
+      for (const { ref } of list.splice(0)) release(ref);
+  }
+  function remember(list, ref) {
+    const i = list.findIndex((known) => equal(known.ref, ref));
+    const [found] = i < 0 ? [] : list.splice(i, 1);
+    if (!found) retain(ref);
+    list.unshift(found ?? { ref, id: randomUUID() });
+    if (list.length > 4) release(list.pop().ref);
+    return list[0].id;
+  }
+
   let saved;
   function dispose() {
+    forget();
+    drop();
+  }
+  function drop() {
     if (!saved) return;
     for (const { el } of saved.items) release(el);
     release(saved.win);
@@ -123,8 +153,9 @@ function createAdapter(lib) {
   }
 
   function run(target, press, signal) {
+    const asking = target === "focus";
     const reading = target === null;
-    const fail = reading ? null : false;
+    const fail = reading || asking ? null : false;
     const previousSnapshot = saved;
     const deadline = performance.now() + (reading ? 160 : 240);
     const owned = [],
@@ -196,11 +227,11 @@ function createAdapter(lib) {
         const rect = bounds(pos, size);
         if (!rect || string(role) !== "AXWindow" || flag(minimized))
           return null;
-        return { win, owner, rect };
+        return { app, win, owner, rect };
       }
       const active = focus();
       if (!active) return fail;
-      const { win, owner, rect } = active;
+      const { app, win, owner, rect } = active;
       const current = saved && saved.owner === owner && equal(saved.win, win);
       function stillFocused() {
         const latest = focus();
@@ -209,6 +240,29 @@ function createAdapter(lib) {
           equal(latest.win, win) &&
           Object.keys(rect).every((key) => rect[key] === latest.rect[key])
         );
+      }
+      if (asking) {
+        let el = copy(attribute, app, key("AXFocusedUIElement")),
+          box = null;
+        // A window or an app that names itself says nothing about the control.
+        // Web pages can live in another process of the same app.
+        const from = pid(el);
+        if (
+          from > 0 &&
+          from !== process.pid &&
+          !equal(el, win) &&
+          !equal(el, app)
+        ) {
+          timeout(el, 0.04);
+          box = bounds(...read(el, "AXPosition", "AXSize"));
+        }
+        if (!box) el = null;
+        if (!stillFocused()) return null;
+        return {
+          window: remember(kept.win, win),
+          frame: { ...rect },
+          field: box && { id: remember(kept.el, el), ...box },
+        };
       }
       function hitControl(el, x, y) {
         // Some AX providers hit the caption/icon inside a control. Do not
@@ -266,7 +320,9 @@ function createAdapter(lib) {
           box.y + box.height > rect.y + rect.height
         )
           return null;
-        const name = cleanName(string(title) || string(description));
+        const name = cleanName(
+          string(title) || string(description) || windowButtons.get(subrole),
+        );
         if (!name) return null;
         // System-wide AX hit testing respects z order, including other apps.
         if (!hitControl(el, box.x + box.width / 2, box.y + box.height / 2))
@@ -338,7 +394,7 @@ function createAdapter(lib) {
       if (!stillFocused()) return null;
       check();
       const id = current ? saved.id : randomUUID();
-      dispose();
+      drop();
       saved = { owner, id, win: retain(win), items };
       for (const item of items) retain(item.el);
       return {
@@ -348,7 +404,7 @@ function createAdapter(lib) {
     } catch {
       return fail;
     } finally {
-      if (reading && saved === previousSnapshot) dispose();
+      if (reading && saved === previousSnapshot) drop();
       while (owned.length) release(owned.pop());
     }
   }
@@ -356,6 +412,7 @@ function createAdapter(lib) {
     snapshot: ({ signal } = {}) => run(null, false, signal),
     matches: (target) => run(target ?? {}, false, target?.signal),
     press: (target) => run(target ?? {}, true, target?.signal),
+    focus: ({ signal } = {}) => run("focus", false, signal),
     dispose,
   };
 }
