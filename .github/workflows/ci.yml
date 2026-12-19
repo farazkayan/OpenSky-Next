@@ -36,10 +36,10 @@ jobs:
         run: |
           $version = "13.5.0"
           $short = "13.5"
-          $url = "https://developer.download.nvidia.com/compute/cuda/$version/network_installers/cuda_$($version)_windows_network.exe"
+          $url = "https://developer.download.nvidia.com/compute/cuda/$version/network_installers/cuda_$($version)_windows_x86_64_network.exe"
           $installer = Join-Path $env:RUNNER_TEMP "cuda-installer.exe"
           Invoke-WebRequest -Uri $url -OutFile $installer
-          $packages = "nvcc_$short crt_$short cudart_$short cccl_$short cublas_$short cublas_dev_$short"
+          $packages = "nvcc_$short crt_$short nvvm_$short nvfatbin_$short cudart_$short cccl_$short cublas_$short cublas_dev_$short"
           $process = Start-Process -FilePath $installer -ArgumentList "-s $packages" -Wait -NoNewWindow -PassThru
           if ($process.ExitCode -ne 0) {
             throw "CUDA Toolkit installer failed with exit code $($process.ExitCode)."
