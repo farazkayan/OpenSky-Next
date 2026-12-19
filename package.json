@@ -108,7 +108,8 @@
           "to": "llama",
           "filter": [
             "llama-server.exe",
-            "LICENSE"
+            "LICENSE",
+            "cuda/**/*"
           ]
         }
       ],
