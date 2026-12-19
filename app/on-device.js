@@ -50,7 +50,9 @@ class ModelServer extends PackagedServer {
     this.models = models;
   }
   available() {
-    return fs.existsSync(path.join(this.dir, this.programs[0]));
+    // The CPU server is the guaranteed compatibility executable. CUDA is an
+    // optional enhancement and must not determine whether local mode is usable.
+    return fs.existsSync(path.join(this.dir, program(this.platform)));
   }
   // The program runs from the models folder, so the paths stay relative. It
   // can't open one with characters outside the Windows code page.
@@ -79,9 +81,8 @@ class ModelServer extends PackagedServer {
       } catch (error) {
         failure = error;
         // A CUDA initialization failure should not make the private model
-        // unavailable: try the CPU server. Avoid a second two-minute wait if
-        // a candidate never becomes healthy.
-        if (error.name === "TimeoutError") break;
+        // unavailable: try the CPU server too, including after a CUDA startup
+        // timeout. A CPU-only installation should remain usable.
       }
     }
     throw failure ?? Error("Opensky is closing.");
