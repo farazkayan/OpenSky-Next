@@ -8,6 +8,13 @@ const { download } = require("./download");
 
 const program = (platform) =>
   platform === "win32" ? "llama-server.exe" : "llama-server";
+const cudaProgram = (platform) =>
+  platform === "win32" ? "cuda/llama-server-cuda.exe" : null;
+const modelPrograms = (dir, platform) => {
+  const cpu = program(platform);
+  const cuda = cudaProgram(platform);
+  return cuda && fs.existsSync(path.join(dir, cuda)) ? [cuda, cpu] : [cpu];
+};
 const source =
   "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/";
 const model = {
@@ -33,7 +40,13 @@ const needs = { memory: 8, storage: 3 };
 class ModelServer extends PackagedServer {
   constructor(dir, models, options = {}) {
     const { platform = process.platform } = options;
-    super(dir, { timeout: 120000, ...options, list: [program(platform)] });
+    super(dir, {
+      timeout: 120000,
+      ...options,
+      // Prefer the optional CUDA server on Windows, but always retain the CPU
+      // server as a fallback for missing drivers or CUDA runtime failures.
+      list: modelPrograms(dir, platform),
+    });
     this.models = models;
   }
   available() {
@@ -50,10 +63,29 @@ class ModelServer extends PackagedServer {
       ["--api-prefix", prefix],
       ["--model", model.files[0].name, "--mmproj", model.files[1].name],
       ["--ctx-size", "8192", "--parallel", "1"],
+      // Let llama.cpp choose as many GPU layers as fit in the available VRAM.
+      // The same arguments are harmless for the CPU-only compatibility server.
+      ["--gpu-layers", "auto", "--fit", "on"],
       ["--offline", "--no-webui", "--jinja"],
     ].flat();
   }
   async warm() {}
+  async launch() {
+    let failure;
+    for (const candidate of this.programs) {
+      if (this.closed) break;
+      try {
+        return await this.open(candidate);
+      } catch (error) {
+        failure = error;
+        // A CUDA initialization failure should not make the private model
+        // unavailable: try the CPU server. Avoid a second two-minute wait if
+        // a candidate never becomes healthy.
+        if (error.name === "TimeoutError") break;
+      }
+    }
+    throw failure ?? Error("Opensky is closing.");
+  }
 }
 
 // One download at a time, and one answer to “where are we”.
@@ -178,4 +210,12 @@ class OnDevice {
     this.server.close();
   }
 }
-module.exports = { OnDevice, ModelServer, model, program, total };
+module.exports = {
+  OnDevice,
+  ModelServer,
+  model,
+  program,
+  cudaProgram,
+  modelPrograms,
+  total,
+};
