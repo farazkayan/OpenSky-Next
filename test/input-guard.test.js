@@ -6,6 +6,9 @@ const {
   watchMovement,
   alignWindowsPointer,
   windowsTyping,
+  windowsClick,
+  countPresses,
+  countStrokes,
   typeWindowsText,
   waitForApprovalRelease,
   waitForEnterRelease,
@@ -27,6 +30,26 @@ test("Windows gamepad state cannot masquerade as typing or mask real keys", () =
     windowsTyping(() => 1),
     false,
   );
+});
+
+test("a Windows click carries its own position, on any display", () => {
+  // Two displays side by side, the first one left of the main one.
+  const area = [-1920, 0, 4480, 1440];
+  for (const [x, y] of [
+    [0, 0],
+    [-1920, 1439],
+    [1279, 719],
+    [2559, 1],
+  ]) {
+    const events = windowsClick({ x, y }, area, 2, 2);
+    const flags = [...Array(events.length / 40).keys()].map((i) =>
+      events.readUInt32LE(i * 40 + 20),
+    );
+    assert.deepEqual(flags, [0xc001, 2, 4, 2, 4]);
+    const pixel = (at, size) =>
+      Math.floor((events.readInt32LE(at) * size) / 65536);
+    assert.deepEqual([pixel(8, 4480) - 1920, pixel(12, 1440)], [x, y]);
+  }
 });
 
 test("Windows types one Unicode code point per turn with a fresh check", async () => {
@@ -292,4 +315,51 @@ test("Windows retries transient stick drift once and requires an exact final cur
     else assert.throws(click, /off target/);
     assert.deepEqual(moves, Array(attempts).fill(point(-1000, 600)));
   }
+});
+
+test("mouse presses are counted once each, however they're noticed", () => {
+  const state = new Map();
+  const held = countPresses((key) => {
+    const value = state.get(key) ?? 0;
+    // Windows forgets "pressed since the last look" once it has said so.
+    if (value & 1) state.set(key, value & ~1);
+    return value;
+  });
+  assert.equal(held.clicks(), 0);
+  // Pressed and released between two looks.
+  state.set(1, 1);
+  assert.equal(held.clicks(), 1);
+  assert.equal(held.clicks(), 1);
+  // Seen by another check first, and held down for a while.
+  state.set(2, -32767);
+  assert.equal(held(2) < 0, true);
+  assert.equal(held.clicks(), 2);
+  // Another app already asked, so only the button itself still says so.
+  state.set(2, 0);
+  held.clicks();
+  state.set(2, -32768);
+  assert.equal(held.clicks(), 3);
+  // Keys don't count.
+  state.set(13, -32767);
+  held(13);
+  assert.equal(held.clicks(), 3);
+});
+
+test("key presses are counted, but not which ones or the modifiers", () => {
+  const down = new Set();
+  const strokes = countStrokes((key) => (down.has(key) ? -32768 : 0));
+  assert.equal(strokes(), 0);
+  // The shortcut for Allow is one press.
+  for (const key of [17, 0xa2, 16, 0xa0, 13]) {
+    down.add(key);
+    strokes();
+  }
+  assert.equal(strokes(), 1);
+  down.clear();
+  strokes();
+  down.add(13).add(65);
+  assert.equal(strokes(), 3);
+  // Mouse buttons are counted on their own.
+  down.add(1);
+  assert.equal(strokes(), 3);
 });

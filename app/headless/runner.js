@@ -12,6 +12,7 @@ const {
   pointerMode,
   movedDuringAction,
   typeWindowsText,
+  macText,
 } = require("../input-guard");
 const { createOpen } = require("./open");
 
