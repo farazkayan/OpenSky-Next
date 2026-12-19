@@ -51,10 +51,7 @@ test("a CUDA startup failure falls back to the CPU server", async () => {
     return "http://127.0.0.1:1234/private";
   };
 
-  assert.equal(
-    await server.launch(),
-    "http://127.0.0.1:1234/private",
-  );
+  assert.equal(await server.launch(), "http://127.0.0.1:1234/private");
   assert.deepEqual(attempted, [
     "cuda/llama-server-cuda.exe",
     "llama-server.exe",
