@@ -109,7 +109,9 @@
           "filter": [
             "llama-server.exe",
             "LICENSE",
-            "cuda/**"
+            "cuda/llama-server-cuda.exe",
+            "cuda/LICENSE",
+            "cuda/*.dll"
           ]
         }
       ],
