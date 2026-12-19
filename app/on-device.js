@@ -74,15 +74,21 @@ class ModelServer extends PackagedServer {
   async warm() {}
   async launch() {
     let failure;
-    for (const candidate of this.programs) {
-      if (this.closed) break;
-      try {
-        return await this.open(candidate);
-      } catch (error) {
-        failure = error;
-        // A CUDA initialization failure should not make the private model
-        // unavailable: try the CPU server too, including after a CUDA startup
-        // timeout. A CPU-only installation should remain usable.
+    for (let index = 0; index < this.programs.length; index++) {
+      const candidate = this.programs[index];
+      // Preserve the existing three attempts for the CPU-only installation.
+      // When CUDA is present, try it once before switching to the CPU server.
+      const attempts = index === 0 && this.programs.length > 1 ? 1 : 3;
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        if (this.closed) break;
+        try {
+          return await this.open(candidate);
+        } catch (error) {
+          failure = error;
+          // A CUDA initialization failure should not make the private model
+          // unavailable: try the CPU server too, including after a timeout.
+          if (error.name === "TimeoutError") break;
+        }
       }
     }
     throw failure ?? Error("Opensky is closing.");
