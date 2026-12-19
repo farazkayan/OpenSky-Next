@@ -233,7 +233,11 @@ async function inspectServer(address, key, request = fetch, name = "") {
           : error.status
             ? "The server rejected the connection test (HTTP {status}){detail}"
             : "No answer from this address.",
-        { name: id, status: error.status, detail: detail.replace("{detail}", error.detail || "") },
+        {
+          name: id,
+          status: error.status,
+          detail: detail.replace("{detail}", error.detail || ""),
+        },
       );
     }
   }
