@@ -40,10 +40,10 @@ function verifyPrograms(root, platform, digest = modelDigest) {
       const extra = found.find(
         (file) =>
           !["llama-server-cuda.exe", "LICENSE"].includes(file) &&
-          !/\\.dll$/i.test(file),
+          !/\.dll$/i.test(file),
       );
       if (extra) throw Error("Unexpected CUDA model-server file: " + extra);
-      if (!found.some((file) => /\\.dll$/i.test(file)))
+      if (!found.some((file) => /\.dll$/i.test(file)))
         throw Error("Missing NVIDIA CUDA runtime DLLs beside the CUDA server.");
     }
   }
