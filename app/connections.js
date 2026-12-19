@@ -109,8 +109,8 @@ async function responseDetail(response) {
   ].find((value) => typeof value === "string" && value.trim());
   if (!detail) return "";
   return detail
-    .replace(/\\s+/g, " ")
-    .replace(/Bearer\\s+[^\\s,;]+/gi, "Bearer [redacted]")
+    .replace(/\s+/g, " ")
+    .replace(/Bearer\s+[^\s,;]+/gi, "Bearer [redacted]")
     .slice(0, 240);
 }
 
@@ -145,7 +145,7 @@ async function look(root, model, key, request) {
   // reasoning. The connection probe parses a single JSON response and only
   // needs a short visual answer, so explicitly disable streaming and reasoning.
   const nvidiaSuperVl =
-    /^nvidia\\/nemotron-3\\.5-super-vl(?:-|$)/i.test(model);
+    /^nvidia\/nemotron-3\.5-super-vl(?:-|$)/i.test(model);
   const modelOptions = nvidiaSuperVl ? { reasoning_effort: "none" } : {};
   const ask = (limit) =>
     serverRequest(
