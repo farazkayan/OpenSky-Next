@@ -93,10 +93,32 @@ const unlikely = (id) =>
 
 const modelId = /^[^\p{Cc}]{1,256}$/u;
 
+async function responseDetail(response) {
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    return "";
+  }
+  const detail = [
+    payload?.message,
+    payload?.detail,
+    payload?.error?.message,
+    typeof payload?.error === "string" ? payload.error : "",
+    payload?.title,
+  ].find((value) => typeof value === "string" && value.trim());
+  if (!detail) return "";
+  return detail
+    .replace(/\\s+/g, " ")
+    .replace(/Bearer\\s+[^\\s,;]+/gi, "Bearer [redacted]")
+    .slice(0, 240);
+}
+
 async function serverRequest(root, path, key, request, data, ms = 8000) {
   const response = await request(root + path, {
     ...(data ? { method: "POST", body: JSON.stringify(data) } : {}),
     headers: {
+      Accept: "application/json",
       ...(key ? { Authorization: "Bearer " + key } : {}),
       ...(data ? { "Content-Type": "application/json" } : {}),
     },
@@ -107,15 +129,24 @@ async function serverRequest(root, path, key, request, data, ms = 8000) {
     throw new Refused(
       "This server needs a key, or didn’t accept the one you entered.",
     );
-  if (!response.ok)
+  if (!response.ok) {
+    const detail = await responseDetail(response);
     throw Object.assign(Error("The server returned " + response.status), {
       status: response.status,
+      detail,
     });
+  }
   return response.json().catch(() => {
     throw new Unusable();
   });
 }
 async function look(root, model, key, request) {
+  // NVIDIA's Nemotron 3.5 Super VL endpoint defaults to streaming and high
+  // reasoning. The connection probe parses a single JSON response and only
+  // needs a short visual answer, so explicitly disable streaming and reasoning.
+  const nvidiaSuperVl =
+    /^nvidia\\/nemotron-3\\.5-super-vl(?:-|$)/i.test(model);
+  const modelOptions = nvidiaSuperVl ? { reasoning_effort: "none" } : {};
   const ask = (limit) =>
     serverRequest(
       root,
@@ -124,6 +155,8 @@ async function look(root, model, key, request) {
       request,
       {
         model,
+        stream: false,
+        ...modelOptions,
         ...limit,
         messages: [
           {
@@ -193,13 +226,14 @@ async function inspectServer(address, key, request = fetch, name = "") {
       };
     } catch (error) {
       if (error instanceof Refused) throw error;
+      const detail = error.detail ? ": {detail}" : "";
       throw new Refused(
         error instanceof Unusable
-          ? "“{name}” didn’t give a usable answer. Check the name, or try another model."
+          ? "“{name}” didn’t give a usable answer. Check that the model supports image input and returns a standard JSON chat-completion response."
           : error.status
-            ? "The server didn’t accept “{name}”. Check the name."
+            ? "The server rejected the connection test (HTTP {status}){detail}"
             : "No answer from this address.",
-        { name: id },
+        { name: id, status: error.status, detail: detail.replace("{detail}", error.detail || "") },
       );
     }
   }
