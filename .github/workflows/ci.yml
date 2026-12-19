@@ -16,7 +16,7 @@ jobs:
   desktop:
     name: Desktop · ${{ matrix.os }}
     # Windows compiles the speech server twice.
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -30,6 +30,22 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Install CUDA Toolkit for the Windows GPU build
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = "12.8.1"
+          $short = "12.8"
+          $url = "https://developer.download.nvidia.com/compute/cuda/$version/network_installers/cuda_$($version)_windows_network.exe"
+          $installer = Join-Path $env:RUNNER_TEMP "cuda-installer.exe"
+          Invoke-WebRequest -Uri $url -OutFile $installer
+          $packages = "nvcc_$short cudart_$short cudart_dev_$short cublas_$short cublas_dev_$short"
+          Start-Process -FilePath $installer -ArgumentList "-s $packages" -Wait -NoNewWindow
+          $cudaPath = "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v$short"
+          if (-not (Test-Path (Join-Path $cudaPath "bin\nvcc.exe"))) {
+            throw "CUDA Toolkit installation did not provide nvcc.exe."
+          }
+          "CUDA_PATH=$cudaPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Check package sources and install hooks before installation
         run: node scripts/check-lockfile.js
       - run: npm ci --ignore-scripts
