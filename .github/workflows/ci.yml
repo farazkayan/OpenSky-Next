@@ -40,7 +40,10 @@ jobs:
           $installer = Join-Path $env:RUNNER_TEMP "cuda-installer.exe"
           Invoke-WebRequest -Uri $url -OutFile $installer
           $packages = "nvcc_$short cudart_$short cudart_dev_$short cublas_$short cublas_dev_$short"
-          Start-Process -FilePath $installer -ArgumentList "-s $packages" -Wait -NoNewWindow
+          $process = Start-Process -FilePath $installer -ArgumentList "-s $packages" -Wait -NoNewWindow -PassThru
+          if ($process.ExitCode -ne 0) {
+            throw "CUDA Toolkit installer failed with exit code $($process.ExitCode)."
+          }
           $cudaPath = "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v$short"
           if (-not (Test-Path (Join-Path $cudaPath "bin\nvcc.exe"))) {
             throw "CUDA Toolkit installation did not provide nvcc.exe."
